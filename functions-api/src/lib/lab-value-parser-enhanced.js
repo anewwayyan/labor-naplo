@@ -4,6 +4,7 @@ const { parseLabLine } = require('./lab-value-parser');
 
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
+const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
 
 function numberOf(value) {
   const normalized = String(value || '').replace(/\s/g, '').replace(',', '.');
@@ -39,6 +40,36 @@ function parseReference(value) {
   const high = numberOf(range[2]);
   if (low === null || high === null || low > high) return null;
   return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
+}
+
+function isOutsideReference(value, reference) {
+  if (value === null || value === undefined) return null;
+  const text = String(reference.referenceRange || '').trim();
+  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
+  if (compound) {
+    const limits = [
+      { operator: compound[1], value: numberOf(compound[2]) },
+      { operator: compound[3], value: numberOf(compound[4]) }
+    ];
+    return limits.some(limit =>
+      (limit.operator === '>' && value <= limit.value) ||
+      (limit.operator === '≥' && value < limit.value) ||
+      (limit.operator === '<' && value >= limit.value) ||
+      (limit.operator === '≤' && value > limit.value)
+    );
+  }
+  const single = text.match(/^([<>≤≥])\s*(-?\d+(?:[.,]\d+)?)/);
+  if (single) {
+    const limit = numberOf(single[2]);
+    return single[1] === '>' ? value <= limit
+      : single[1] === '≥' ? value < limit
+      : single[1] === '<' ? value >= limit
+      : value > limit;
+  }
+  if (reference.referenceLow !== null && reference.referenceHigh !== null) {
+    return value < reference.referenceLow || value > reference.referenceHigh;
+  }
+  return null;
 }
 
 function boundsOf(line) {
@@ -82,31 +113,68 @@ function extractLabCandidates(analyzeResult) {
 
   for (const page of pages) {
     const lines = Array.isArray(page.lines) ? page.lines : [];
-    let referenceLabelPending = false;
+    let pendingParameterName = null;
+    let pendingReferenceLabel = false;
+
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const text = String(line && line.content || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
       const bounds = boundsOf(line);
-      const label = text.match(/^referencia(?:-tartomány|-tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
-      if (label) {
-        const parsed = parseReference(label[1]);
+
+      const referenceLabel = text.match(/^referencia(?:-tartomány|-tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
+      if (referenceLabel) {
+        const parsed = parseReference(referenceLabel[1]);
         if (parsed) references.push({ page: page.pageNumber, index, bounds, value: parsed });
-        else referenceLabelPending = true;
+        else pendingReferenceLabel = true;
         continue;
       }
-      if (referenceLabelPending) {
+      if (pendingReferenceLabel) {
         const parsed = parseReference(text);
         if (parsed) {
           references.push({ page: page.pageNumber, index, bounds, value: parsed });
-          referenceLabelPending = false;
+          pendingReferenceLabel = false;
           continue;
         }
-        referenceLabelPending = false;
+        pendingReferenceLabel = false;
       }
+
+      const namedParameter = text.match(/^(?:vizsgálat(?: neve)?|test name)\s*[:：]\s*(.+)$/i);
+      if (namedParameter) {
+        pendingParameterName = namedParameter[1].trim();
+        continue;
+      }
+      if (/^(?:vizsgálat(?: neve)?|test name)$/i.test(text)) {
+        pendingParameterName = null;
+        continue;
+      }
+
+      const resultLabel = text.match(/^(?:eredmény|eredmeny|result)\s*[:：]?\s*(.*)$/i);
+      if (resultLabel) {
+        if (pendingParameterName && resultLabel[1]) {
+          const item = parseLabLine(pendingParameterName + ' ' + resultLabel[1], page.pageNumber);
+          if (item) candidates.push({ item, page: page.pageNumber, index, bounds });
+        }
+        pendingParameterName = null;
+        continue;
+      }
+
       if (FIELD_LABEL.test(text)) continue;
       const item = parseLabLine(text, page.pageNumber);
-      if (!item || FIELD_LABEL.test(item.rawParameterName)) continue;
-      candidates.push({ item, page: page.pageNumber, index, bounds });
+      if (item) {
+        candidates.push({ item, page: page.pageNumber, index, bounds });
+        pendingParameterName = null;
+        continue;
+      }
+
+      // Many laboratory PDFs place the test name on its own line and the
+      // numeric result on the following "Eredmény:" line.
+      if (text.length <= 100 && /[a-záéíóöőúüű]/i.test(text) &&
+          !/\d/.test(text) && !/:/.test(text) && !METADATA_LINE.test(text)) {
+        pendingParameterName = text;
+      } else {
+        pendingParameterName = null;
+      }
     }
   }
 
@@ -118,16 +186,7 @@ function extractLabCandidates(analyzeResult) {
     candidate.item.referenceRange = ref.referenceRange;
     candidate.item.referenceLow = ref.referenceLow;
     candidate.item.referenceHigh = ref.referenceHigh;
-    const value = candidate.item.parsedNumericValue;
-    if (value !== null) {
-      if (ref.referenceLow !== null && ref.referenceHigh !== null) {
-        candidate.item.isAbnormal = value < ref.referenceLow || value > ref.referenceHigh;
-      } else if (ref.referenceHigh !== null) {
-        candidate.item.isAbnormal = value >= ref.referenceHigh;
-      } else if (ref.referenceLow !== null) {
-        candidate.item.isAbnormal = value <= ref.referenceLow;
-      }
-    }
+    candidate.item.isAbnormal = isOutsideReference(candidate.item.parsedNumericValue, ref);
     delete candidate.item.reference;
   }
 
@@ -140,4 +199,4 @@ function extractLabCandidates(analyzeResult) {
   }).slice(0, 500);
 }
 
-module.exports = { extractLabCandidates };
+module.exports = { extractLabCandidates, parseReference };
