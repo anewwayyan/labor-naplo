@@ -368,8 +368,8 @@ let labValuesCache = null;
 let labValuesRequest = null;
 
 async function getCachedLabValues(force = false) {
+  if (labValuesRequest) return labValuesRequest;
   if (!force && Array.isArray(labValuesCache)) return labValuesCache;
-  if (!force && labValuesRequest) return labValuesRequest;
   labValuesRequest = window.LABORNAPLO_AUTH.listLabValues();
   try {
     labValuesCache = await labValuesRequest;
@@ -548,7 +548,7 @@ approveValuesButton.addEventListener('click', async () => {
     showToast('A laborértékek mentése sikerült.');
     await loadLabValues(true);
     latestLabValuesLoaded = false;
-    await loadLatestLabValues(true);
+    await loadLatestLabValues();
     reportsLoaded = false;
   } catch (error) {
     setReviewStatus(error?.message || 'A mentés nem sikerült. Ellenőrizd az adatokat.', 'error');
@@ -824,6 +824,19 @@ document.addEventListener('keydown', event => {
         saveProfileButton.disabled = false;
         saveProfileButton.textContent = 'Mentés';
       }
+    });
+
+    window.addEventListener('labor-naplo-signed-out', () => {
+      labValuesCache = null;
+      labValuesRequest = null;
+      latestLabValuesLoaded = false;
+      profileLoaded = false;
+      profileForm.reset();
+      renderGreeting(null);
+      saveProfileButton.disabled = true;
+      latestLabValuesList.replaceChildren();
+      labValuesList.replaceChildren();
+      setProfileStatus('');
     });
 
     window.addEventListener('labor-naplo-authenticated', () => {
