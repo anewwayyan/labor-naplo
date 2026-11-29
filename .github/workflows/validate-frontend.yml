@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'assets/js/**'
+      - 'scripts/**'
+      - 'package.json'
       - 'index.html'
       - '.github/workflows/validate-frontend.yml'
 
@@ -24,8 +26,14 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install frontend dependencies and build MSAL
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:msal
+
       - name: Check frontend JavaScript syntax
         run: |
           node --check assets/js/app.js
           node --check assets/js/auth.js
           node --check assets/js/auth-config.js
+          node --check scripts/msal-entry.js
