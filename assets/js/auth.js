@@ -80,10 +80,9 @@ async function startAuthentication() {
   loginButton.textContent = 'Bejelentkezés betöltése…';
 
   try {
-    // Version-pinned MSAL Browser package. For a later production hardening
-    // pass, bundle and self-host this dependency instead of loading a CDN.
+    // MSAL is bundled into the app and served from the same Azure Static Web App.
     const { PublicClientApplication, LogLevel, InteractionRequiredAuthError } = await import(
-      'https://esm.sh/@azure/msal-browser@4.30.0?bundle'
+      './vendor/msal-browser.js'
     );
 
     const tenantHost = `${AUTH_CONFIG.tenantSubdomain}.ciamlogin.com`;
@@ -535,6 +534,13 @@ console.log('Leletke token fejléc:', {
       }
 
       Object.assign(window.LABORNAPLO_AUTH, {
+        async getBootstrap() {
+          const result = await callLabApi('/api/bootstrap', { method: 'GET' });
+          if (!result.profile || !Array.isArray(result.labValues)) {
+            throw new Error('A kezdőoldal adatai nem megfelelő formátumban érkeztek.');
+          }
+          return result;
+        },
         listMedications: () => listHealthRecords('/api/medications'),
         listAllergies: () => listHealthRecords('/api/allergies'),
         async extractReportValues(reportId) {
