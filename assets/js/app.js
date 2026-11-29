@@ -364,6 +364,20 @@ const labValuesCount = document.getElementById('labValuesCount');
 let activeReviewReport = null;
 let reviewItems = [];
 let labValuesLoading = false;
+let labValuesCache = null;
+let labValuesRequest = null;
+
+async function getCachedLabValues(force = false) {
+  if (!force && Array.isArray(labValuesCache)) return labValuesCache;
+  if (!force && labValuesRequest) return labValuesRequest;
+  labValuesRequest = window.LABORNAPLO_AUTH.listLabValues();
+  try {
+    labValuesCache = await labValuesRequest;
+    return labValuesCache;
+  } finally {
+    labValuesRequest = null;
+  }
+}
 
 function setReviewStatus(message, state = '') {
   reviewStatus.textContent = message;
@@ -552,7 +566,7 @@ async function loadLabValues(force = false) {
   labValuesLoading = true;
   labValuesError.hidden = true;
   try {
-    const items = await window.LABORNAPLO_AUTH.listLabValues();
+    const items = await getCachedLabValues(force);
     labValuesList.replaceChildren();
     labValuesCount.textContent = items.length + ' érték';
     labValuesEmpty.hidden = items.length > 0;
@@ -616,7 +630,7 @@ async function loadLatestLabValues(force = false) {
   latestLabValuesEmpty.hidden = true;
   latestLabValuesError.hidden = true;
   try {
-    const items = await window.LABORNAPLO_AUTH.listLabValues();
+    const items = await getCachedLabValues(force);
     latestLabValuesList.replaceChildren();
     if (!items.length) {
       latestLabValuesEmpty.hidden = false;
@@ -744,8 +758,8 @@ document.addEventListener('keydown', event => {
       renderGreeting(profile);
     }
 
-    async function loadProfile(force = false) {
-      if (profileLoading || (profileLoaded && !force)) return;
+    async function loadProfile(force = false, bootstrap = null) {
+      if (!bootstrap && (profileLoading || (profileLoaded && !force))) return;
       if (typeof window.laborNaploApiRequest !== 'function') {
         setProfileStatus('A biztonságos kapcsolat még nem áll készen. Próbáld újra később.', 'error');
         return;
@@ -754,9 +768,12 @@ document.addEventListener('keydown', event => {
       saveProfileButton.disabled = true;
       setProfileStatus('Profil betöltése…');
       try {
-        const response = await window.laborNaploApiRequest('/api/profile', { method: 'GET' });
-        const data = await response.json();
-        if (!response.ok || !data.profile) throw new Error(data.message || 'A profil betöltése nem sikerült.');
+        let data = bootstrap;
+        if (!data) {
+          const response = await window.laborNaploApiRequest('/api/profile', { method: 'GET' });
+          data = await response.json();
+          if (!response.ok || !data.profile) throw new Error(data.message || 'A profil betöltése nem sikerült.');
+        }
         fillProfile(data.profile);
         profileLoaded = true;
         setProfileStatus(data.profileExists ? 'A profilod betöltve.' : 'Még nem adtál meg profiladatokat.');
@@ -810,8 +827,17 @@ document.addEventListener('keydown', event => {
     });
 
     window.addEventListener('labor-naplo-authenticated', () => {
-      // Load only the data needed by the initial overview. The report list is
-      // fetched lazily by navigate('documents') when the user opens Leleteim.
-      loadProfile(true);
-      loadLatestLabValues(true);
+      // Reports load independently in the background and never delay the dashboard.
+      loadReports(true);
+      window.LABORNAPLO_AUTH.getBootstrap().then(data => {
+        if (!data || !data.profile || !Array.isArray(data.labValues)) {
+          throw new Error('A kezdőoldal szerverválasza hiányos.');
+        }
+        labValuesCache = data.labValues;
+        loadProfile(false, data);
+        loadLatestLabValues();
+      }).catch(error => {
+        console.warn('[Leletke bootstrap fallback]', error);
+        Promise.allSettled([loadProfile(true), loadLatestLabValues(true)]);
+      });
     });
