@@ -810,7 +810,8 @@ document.addEventListener('keydown', event => {
     });
 
     window.addEventListener('labor-naplo-authenticated', () => {
+      // Load only the data needed by the initial overview. The report list is
+      // fetched lazily by navigate('documents') when the user opens Leleteim.
       loadProfile(true);
       loadLatestLabValues(true);
-      loadReports(true);
     });
