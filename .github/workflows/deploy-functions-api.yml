@@ -56,6 +56,31 @@ jobs:
           node --check src/lib/auth.js
           node --check src/lib/database.js
 
+      - name: Diagnose Azure deployment identity
+        shell: bash
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          node <<'NODE'
+          const crypto = require('node:crypto');
+          for (const [name, value] of Object.entries({
+            AZURE_CLIENT_ID: process.env.AZURE_CLIENT_ID,
+            AZURE_TENANT_ID: process.env.AZURE_TENANT_ID,
+          })) {
+            if (!value) {
+              console.error(`${name}: MISSING`);
+              process.exitCode = 1;
+              continue;
+            }
+            const normalized = value.trim().toLowerCase();
+            const validGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(normalized);
+            const fingerprint = crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 16);
+            console.log(`${name}: present; GUID format: ${validGuid ? 'valid' : 'INVALID'}; SHA256 fingerprint: ${fingerprint}`);
+            if (!validGuid) process.exitCode = 1;
+          }
+          NODE
+
       - name: Sign in to Azure with OIDC
         uses: azure/login@v3
         with:
