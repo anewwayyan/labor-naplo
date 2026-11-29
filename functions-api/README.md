@@ -7,6 +7,7 @@ Azure Functions v4, JavaScript programming model v4.
 - `GET /api/health` — public, non-sensitive health check.
 - `GET /api/me` — authenticated identity and database/RLS diagnostic endpoint.
 - `GET /api/profile`, `PUT /api/profile` — authenticated user profile.
+- `GET /api/bootstrap` — authenticated profile and approved lab values in one RLS-scoped database operation.
 - `GET|POST /api/medications`, `GET|PUT|DELETE /api/medications/{id}` — medication records.
 - `GET|POST /api/allergies`, `GET|PUT|DELETE /api/allergies/{id}` — allergy records.
 - `POST /api/reports` — upload a private PDF report.
