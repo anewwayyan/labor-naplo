@@ -1,0 +1,15 @@
+{
+  "name": "leletke-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build:msal": "esbuild scripts/msal-entry.js --bundle --format=esm --platform=browser --outfile=assets/js/vendor/msal-browser.js",
+    "build": "npm run build:msal"
+  },
+  "dependencies": {
+    "@azure/msal-browser": "4.30.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11"
+  }
+}
