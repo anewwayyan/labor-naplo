@@ -65,6 +65,7 @@ function showSignedIn(account) {
 function showSignedOut() {
   authenticatedApp.hidden = true;
   authScreen.hidden = false;
+  window.dispatchEvent(new CustomEvent('labor-naplo-signed-out'));
 }
 
 async function startAuthentication() {
