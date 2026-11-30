@@ -213,3 +213,34 @@ test('normalizes leading report bullets so the same test name deduplicates', () 
   assert.equal(result.length, 1);
   assert.equal(result[0].rawParameterName, 'Fehérvérsejtszám');
 });
+
+
+test('prefers the structured eGFR table result over its duplicate OCR text line', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, rowSpan: 2, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'LELET' },
+    { rowIndex: 1, columnIndex: 1, content: 'Mért érték' },
+    { rowIndex: 1, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 1, columnIndex: 3, content: 'Referencia-tartomány' },
+    { rowIndex: 2, columnIndex: 0, columnSpan: 2, content: 'eGFR-EPI (ml/min/1.73m2) 63' },
+    { rowIndex: 2, columnIndex: 2, content: 'mL/min' },
+    { rowIndex: 2, columnIndex: 3, content: '90' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{
+      pageNumber: 1,
+      lines: [
+        { content: 'Vizsgálat neveEredményMértékegységReferencia-tartomány', boundingRegions: [] },
+        { content: 'eGFR-EPI (ml/min/1.73m2)', boundingRegions: [] },
+        { content: '63', boundingRegions: [] }
+      ]
+    }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'eGFR-EPI');
+  assert.equal(result[0].rawValue, '63');
+  assert.equal(result[0].unit, 'mL/min');
+  assert.equal(result[0].referenceRange, '90');
+});
