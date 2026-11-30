@@ -289,7 +289,7 @@ function extractTableCandidates(analyzeResult) {
 }
 
 function isEgrResult(item) {
-  return /^eGFR(?:-EPI)?(?:\\s|\\(|$)/i.test(String(item.rawParameterName || '').trim());
+  return /^eGFR(?:-EPI)?(?:\s|\(|$)/i.test(String(item.rawParameterName || '').trim());
 }
 
 function isDuplicateOfStructuredEgr(item, pageNumber, tableCandidates) {
