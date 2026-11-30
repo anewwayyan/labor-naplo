@@ -288,8 +288,24 @@ function extractTableCandidates(analyzeResult) {
   return output;
 }
 
+function isEgrResult(item) {
+  return /^eGFR(?:-EPI)?(?:\s|\(|$)/i.test(String(item.rawParameterName || '').trim());
+}
+
+function isDuplicateOfStructuredEgr(item, pageNumber, tableCandidates) {
+  if (!isEgrResult(item)) return false;
+  const value = numberOf(item.rawValue);
+  if (value === null) return false;
+  return tableCandidates.some(candidate =>
+    candidate.sourcePageNumber === pageNumber &&
+    isEgrResult(candidate) &&
+    numberOf(candidate.rawValue) === value
+  );
+}
+
 function extractLabCandidates(analyzeResult) {
-  const candidates = extractTableCandidates(analyzeResult).map(item => ({ item, page: item.sourcePageNumber, index: -1, bounds: null }));
+  const tableItems = extractTableCandidates(analyzeResult);
+  const candidates = tableItems.map(item => ({ item, page: item.sourcePageNumber, index: -1, bounds: null }));
   const references = [];
   const pages = Array.isArray(analyzeResult && analyzeResult.pages) ? analyzeResult.pages : [];
 
@@ -335,7 +351,7 @@ function extractLabCandidates(analyzeResult) {
       if (resultLabel) {
         if (pendingParameterName && resultLabel[1]) {
           const item = parseLabLine(pendingParameterName + ' ' + resultLabel[1], page.pageNumber);
-          if (item) candidates.push({ item, page: page.pageNumber, index, bounds });
+          if (item && !isDuplicateOfStructuredEgr(item, page.pageNumber, tableItems)) candidates.push({ item, page: page.pageNumber, index, bounds });
         }
         pendingParameterName = null;
         continue;
@@ -344,7 +360,9 @@ function extractLabCandidates(analyzeResult) {
       if (FIELD_LABEL.test(text)) continue;
       const item = parseLabLine(normalizeParameterName(text), page.pageNumber);
       if (item) {
-        candidates.push({ item, page: page.pageNumber, index, bounds });
+        if (!isDuplicateOfStructuredEgr(item, page.pageNumber, tableItems)) {
+          candidates.push({ item, page: page.pageNumber, index, bounds });
+        }
         pendingParameterName = null;
         continue;
       }
