@@ -75,13 +75,13 @@ test('does not overwrite an inline reference with a detached reference line', ()
 test('keeps inclusive and exclusive reference boundaries distinct', () => {
   const result = extractLabCandidates({
     pages: [{ pageNumber: 1, lines: [
-      { content: 'A 5 mmol/L' },
+      { content: 'Test A 5 mmol/L' },
       { content: 'Referencia: < 5' },
-      { content: 'B 5 mmol/L' },
+      { content: 'Test B 5 mmol/L' },
       { content: 'Referencia: ≤ 5' },
-      { content: 'C 5 mmol/L' },
+      { content: 'Test C 5 mmol/L' },
       { content: 'Referencia: > 5' },
-      { content: 'D 5 mmol/L' },
+      { content: 'Test D 5 mmol/L' },
       { content: 'Referencia: ≥ 5' }
     ] }]
   });
