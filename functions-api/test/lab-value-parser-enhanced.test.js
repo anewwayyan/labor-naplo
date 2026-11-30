@@ -100,3 +100,49 @@ test('does not lose a separate reference value when OCR inserts a blank line', (
   assert.equal(result.length, 1);
   assert.equal(result[0].referenceRange, '3.9–5.6');
 });
+
+
+test('extracts results from a real table with separate name, value, unit and reference columns', () => {
+  const cell = (rowIndex, columnIndex, content) => ({
+    rowIndex, columnIndex, content,
+    boundingRegions: [{ pageNumber: 1, polygon: [columnIndex, rowIndex, columnIndex + 0.8, rowIndex, columnIndex + 0.8, rowIndex + 0.15, columnIndex, rowIndex + 0.15] }]
+  });
+  const cells = [
+    cell(0, 0, 'Vizsgálat'), cell(0, 1, 'Eredmény'),
+    cell(0, 2, 'Mértékegység'), cell(0, 3, 'Referencia'),
+    cell(1, 0, 'Glükóz'), cell(1, 1, '5,5'), cell(1, 2, 'mmol/L'), cell(1, 3, '3,9–5,6'),
+    cell(2, 0, 'Koleszterin'), cell(2, 1, '3,3'), cell(2, 2, 'mmol/L'), cell(2, 3, '< 5,2'),
+    cell(3, 0, 'CRP'), cell(3, 1, '10'), cell(3, 2, 'mg/L'), cell(3, 3, '< 5'),
+    cell(4, 0, 'TSH'), cell(4, 1, '1,5'), cell(4, 2, 'mIU/L'), cell(4, 3, '> 0,4 és < 4,0'),
+    cell(5, 0, 'Hemoglobin'), cell(5, 1, '140'), cell(5, 2, 'g/L'), cell(5, 3, '> 120')
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ rowCount: 6, columnCount: 4, boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.deepEqual(result.map(x => x.rawParameterName), ['Glükóz', 'Koleszterin', 'CRP', 'TSH', 'Hemoglobin']);
+  assert.deepEqual(result.map(x => x.rawValue), ['5,5', '3,3', '10', '1,5', '140']);
+  assert.deepEqual(result.map(x => x.unit), ['mmol/L', 'mmol/L', 'mg/L', 'mIU/L', 'g/L']);
+  assert.deepEqual(result.map(x => x.referenceLow), [3.9, null, null, 0.4, 120]);
+  assert.deepEqual(result.map(x => x.referenceHigh), [5.6, 5.2, 5, 4, null]);
+  assert.deepEqual(result.map(x => x.isAbnormal), [false, false, true, false, false]);
+});
+
+test('extracts a headerless table by identifying the numeric result column', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Ferritin' },
+    { rowIndex: 0, columnIndex: 1, content: '42' },
+    { rowIndex: 0, columnIndex: 2, content: 'ng/mL' },
+    { rowIndex: 0, columnIndex: 3, content: '15–150' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Ferritin');
+  assert.equal(result[0].rawValue, '42');
+  assert.equal(result[0].unit, 'ng/mL');
+  assert.equal(result[0].referenceRange, '15–150');
+});
