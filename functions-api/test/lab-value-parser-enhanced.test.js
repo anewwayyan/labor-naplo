@@ -164,7 +164,7 @@ test('extracts eGFR value from a merged name-and-result table cell', () => {
     tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
   });
   assert.equal(result.length, 1);
-  assert.match(result[0].rawParameterName, /^eGFR-EPI/);
+  assert.equal(result[0].rawParameterName, 'eGFR-EPI');
   assert.equal(result[0].rawValue, '63');
   assert.equal(result[0].unit, 'mL/min');
   assert.equal(result[0].referenceRange, '90');
@@ -202,6 +202,8 @@ test('ignores city and date footer lines', () => {
 test('normalizes leading report bullets so the same test name deduplicates', () => {
   const result = extractLabCandidates({
     pages: [{ pageNumber: 1, lines: [
+      { content: '-Fehérvérsejtszám', boundingRegions: [] },
+      { content: 'Eredmény: 8.90 G/L', boundingRegions: [] },
       { content: '- Fehérvérsejtszám', boundingRegions: [] },
       { content: 'Eredmény: 8.90 G/L', boundingRegions: [] },
       { content: 'Fehérvérsejtszám', boundingRegions: [] },
