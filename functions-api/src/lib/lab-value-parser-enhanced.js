@@ -84,26 +84,59 @@ function boundsOf(line) {
   if (!xs.every(Number.isFinite) || !ys.every(Number.isFinite)) return null;
   const left = Math.min(...xs), right = Math.max(...xs);
   const top = Math.min(...ys), bottom = Math.max(...ys);
-  return { left, right, top, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+  return {
+    left, right, top, bottom,
+    width: right - left,
+    height: bottom - top,
+    cx: (left + right) / 2,
+    cy: (top + bottom) / 2
+  };
 }
 
 function attachReference(reference, candidates) {
-  const samePage = candidates.filter(x => x.page === reference.page);
+  const samePage = candidates.filter(candidate =>
+    candidate.page === reference.page &&
+    candidate.item.referenceRange === null &&
+    !candidate.item.reference
+  );
   if (!samePage.length) return;
+
   if (!reference.bounds) {
-    const previous = samePage.filter(x => x.index < reference.index).sort((a, b) => b.index - a.index)[0];
+    const previous = samePage
+      .filter(candidate => candidate.index < reference.index)
+      .sort((a, b) => b.index - a.index)[0];
     if (previous) previous.item.reference = reference.value;
     return;
   }
-  const ranked = samePage.map(candidate => {
-    if (!candidate.bounds) return { candidate, score: Infinity };
-    const a = candidate.bounds, b = reference.bounds;
-    const vertical = b.top >= a.bottom ? b.top - a.bottom : a.top >= b.bottom ? a.top - b.bottom : 0;
-    const horizontal = b.left > a.right ? b.left - a.right : a.left > b.right ? a.left - b.right : 0;
-    const candidateAbove = a.cy <= b.cy;
-    return { candidate, score: vertical * 4 + horizontal + (candidateAbove ? 0 : 1000) };
-  }).sort((a, b) => a.score - b.score);
-  if (ranked[0] && ranked[0].score < 1000) ranked[0].candidate.item.reference = reference.value;
+
+  const ranked = samePage
+    .filter(candidate => candidate.bounds && candidate.bounds.cy <= reference.bounds.cy)
+    .map(candidate => {
+      const a = candidate.bounds;
+      const b = reference.bounds;
+      const verticalGap = Math.max(0, b.top - a.bottom);
+      const horizontalGap = b.left > a.right
+        ? b.left - a.right
+        : a.left > b.right ? a.left - b.right : 0;
+      const maxVerticalGap = Math.max(a.height, b.height, 0.01) * 4 + 0.05;
+      return {
+        candidate,
+        score: verticalGap * 4 + horizontalGap * 0.25,
+        verticalGap,
+        maxVerticalGap
+      };
+    })
+    .filter(entry => entry.verticalGap <= entry.maxVerticalGap)
+    .sort((a, b) => a.score - b.score);
+
+  if (!ranked.length) return;
+
+  // If two rows are geometrically indistinguishable, do not guess which result
+  // owns the reference interval. A missing interval is safer than a false one.
+  const ambiguityMargin = 0.01;
+  if (ranked[1] && ranked[1].score - ranked[0].score <= ambiguityMargin) return;
+
+  ranked[0].candidate.item.reference = reference.value;
 }
 
 function extractLabCandidates(analyzeResult) {
@@ -167,8 +200,6 @@ function extractLabCandidates(analyzeResult) {
         continue;
       }
 
-      // Many laboratory PDFs place the test name on its own line and the
-      // numeric result on the following "Eredmény:" line.
       if (text.length <= 100 && /[a-záéíóöőúüű]/i.test(text) &&
           !/\d/.test(text) && !/:/.test(text) && !METADATA_LINE.test(text)) {
         pendingParameterName = text;
