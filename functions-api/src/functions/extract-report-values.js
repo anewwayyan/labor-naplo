@@ -46,7 +46,7 @@ async function analyzeWithDocumentIntelligence(pdfBuffer) {
     throw new ServiceConfigurationError('A Document Intelligence végpontja nem érvényes Azure HTTPS-cím.');
   }
 
-  const analyzeUrl = new URL('/documentintelligence/documentModels/prebuilt-read:analyze', base);
+  const analyzeUrl = new URL('/documentintelligence/documentModels/prebuilt-layout:analyze', base);
   analyzeUrl.searchParams.set('api-version', '2024-11-30');
   analyzeUrl.searchParams.set('pages', MAX_PAGES);
 
@@ -183,6 +183,19 @@ app.http('extractReportValues', {
                 content: word.content || '',
                 confidence: word.confidence ?? null,
                 boundingRegions: word.boundingRegions || []
+              }))
+            })),
+            tables: (Array.isArray(analyzeResult.tables) ? analyzeResult.tables : []).map(table => ({
+              rowCount: table.rowCount || null,
+              columnCount: table.columnCount || null,
+              boundingRegions: table.boundingRegions || [],
+              cells: (Array.isArray(table.cells) ? table.cells : []).map(cell => ({
+                rowIndex: cell.rowIndex,
+                columnIndex: cell.columnIndex,
+                rowSpan: cell.rowSpan || 1,
+                columnSpan: cell.columnSpan || 1,
+                content: cell.content || '',
+                boundingRegions: cell.boundingRegions || []
               }))
             }))
           }

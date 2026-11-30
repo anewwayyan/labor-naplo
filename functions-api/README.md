@@ -13,7 +13,7 @@ Azure Functions v4, JavaScript programming model v4.
 - `GET /api/reports` — list the authenticated user's reports.
 - `GET /api/reports/{id}/pdf` — securely stream one report PDF.
 - `DELETE /api/reports/{id}` — mark a report for deletion and remove its private PDF.
-- `POST /api/reports/{id}/extract` — OCR the first two pages with Azure AI Document Intelligence Read (F0-compatible) and store review candidates.
+- `POST /api/reports/{id}/extract` — OCR the first two pages with Azure AI Document Intelligence Layout (F0-compatible), including table cells, and store review candidates.
 - `GET /api/reports/{id}/values` — retrieve extracted values for review.
 - `POST /api/reports/{id}/approve` — save user-reviewed values and approve the report.
 - `GET /api/lab-values` — list approved laboratory values for the authenticated user.
@@ -25,7 +25,7 @@ Create an Azure AI Document Intelligence resource using the **Free (F0)** pricin
 - `DOCUMENT_INTELLIGENCE_ENDPOINT` — the resource endpoint, for example `https://<resource-name>.cognitiveservices.azure.com/`.
 - `DOCUMENT_INTELLIGENCE_KEY` — one of the resource keys. Store it only in Function App application settings / Key Vault, never in frontend code or Git.
 
-The API calls the `prebuilt-read` model and explicitly limits the request to pages `1-2`, matching the F0 first-two-pages restriction and avoiding accidental paid-tier page processing. F0 currently provides 500 pages/month. The API does not automatically switch to S0.
+The API calls the `prebuilt-layout` model and explicitly limits the request to pages `1-2`, matching the F0 first-two-pages restriction and avoiding accidental paid-tier page processing. Layout returns table cells as well as text lines, allowing the parser to read the test name, result, unit, and reference range from separate columns. F0 currently provides 500 pages/month. The API does not automatically switch to S0.
 
 The OCR service extracts text; the Leletke parser only proposes likely laboratory rows. It does not make medical interpretations. Users must review and correct every value before approval. A successful extraction is saved as `Review`; only an explicit approval writes to `LabValues` and makes values appear in results.
 

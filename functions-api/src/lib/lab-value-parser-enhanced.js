@@ -139,8 +139,128 @@ function attachReference(reference, candidates) {
   ranked[0].candidate.item.reference = reference.value;
 }
 
+
+
+function normalizedHeader(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('hu-HU').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function headerKind(value) {
+  const text = normalizedHeader(value);
+  if (/^(vizsgalat|vizsgalat neve|megnevezes|parameter|paramet?r|test name)$/.test(text)) return 'name';
+  if (/^(eredmeny|result|ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
+  if (/^(mertekegyseg|egyseg|unit)$/.test(text)) return 'unit';
+  if (/^(referencia|referencia tartomany|referencia ertek|ref tartomany|reference|reference range|normal tartomany)$/.test(text)) return 'reference';
+  return null;
+}
+
+function tablePageNumber(table, fallback) {
+  const region = table?.boundingRegions?.[0];
+  return Number.isInteger(region?.pageNumber) ? region.pageNumber : fallback;
+}
+
+function extractTableCandidates(analyzeResult) {
+  const output = [];
+  const tables = Array.isArray(analyzeResult?.tables) ? analyzeResult.tables : [];
+
+  for (const table of tables) {
+    if (!Array.isArray(table.cells) || !table.cells.length) continue;
+    const rows = new Map();
+    for (const cell of table.cells) {
+      if (!Number.isInteger(cell.rowIndex) || !Number.isInteger(cell.columnIndex)) continue;
+      if (!rows.has(cell.rowIndex)) rows.set(cell.rowIndex, []);
+      rows.get(cell.rowIndex).push(cell);
+    }
+    const orderedRows = [...rows.entries()].sort((a, b) => a[0] - b[0]);
+    let columns = null;
+    let pageNumber = tablePageNumber(table, null);
+
+    // Locate column roles from the actual table header instead of assuming
+    // that every laboratory uses the same order or wording.
+    for (const [rowIndex, cells] of orderedRows) {
+      const detected = {};
+      for (const cell of cells) {
+        const kind = headerKind(cell.content);
+        if (kind) detected[kind] = cell.columnIndex;
+      }
+      if (detected.name !== undefined && detected.value !== undefined) {
+        columns = detected;
+        break;
+      }
+    }
+
+    for (const [rowIndex, cells] of orderedRows) {
+      const byColumn = cells.slice().sort((a, b) => a.columnIndex - b.columnIndex);
+      const content = byColumn.map(cell => String(cell.content || '').trim());
+      if (content.every(value => !value)) continue;
+
+      const detectedKinds = content.map(headerKind);
+      if (detectedKinds.includes('name') && detectedKinds.includes('value')) continue;
+      if (content.some(value => /^(?:oldal|page|laborat[oó]riumi lelet|vizsgálati eredmények)$/i.test(value))) continue;
+
+      let nameCell;
+      let valueCell;
+      let unitCell = null;
+      let referenceCell = null;
+
+      if (columns) {
+        const get = index => byColumn.find(cell => cell.columnIndex === index);
+        nameCell = get(columns.name);
+        valueCell = get(columns.value);
+        unitCell = columns.unit === undefined ? null : get(columns.unit);
+        referenceCell = columns.reference === undefined ? null : get(columns.reference);
+      } else {
+        // Headerless tables: identify a result cell by its numeric leading
+        // token, while excluding reference expressions such as "< 5.0".
+        const resultCandidates = byColumn.map((cell, index) => {
+          const value = String(cell.content || '').trim();
+          const parsedReference = parseReference(value);
+          const match = value.match(/^([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)(?:\s+|$)(.*)$/);
+          return { cell, index, match, parsedReference };
+        }).filter(item => item.match && !item.parsedReference && item.index > 0);
+        const chosen = resultCandidates.find(item => {
+          const numeric = numberOf(item.match[1]);
+          return numeric !== null;
+        });
+        if (!chosen) continue;
+        valueCell = chosen.cell;
+        nameCell = byColumn.slice(0, chosen.index).reverse()
+          .find(cell => /[a-záéíóöőúüű]/i.test(String(cell.content || '')) &&
+            !headerKind(cell.content) && !METADATA_LINE.test(String(cell.content || '').trim()));
+        const after = byColumn.slice(chosen.index + 1);
+        referenceCell = after.find(cell => parseReference(cell.content));
+        unitCell = after.find(cell => cell !== referenceCell && String(cell.content || '').trim());
+      }
+
+      const name = String(nameCell?.content || '').replace(/\s+/g, ' ').trim();
+      const value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
+      if (METADATA_LINE.test(name) || headerKind(name)) continue;
+
+      const unit = String(unitCell?.content || '').trim();
+      const reference = String(referenceCell?.content || '').trim();
+      const page = pageNumber || tablePageNumber(
+        { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
+      );
+      const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
+      if (item) {
+        const structuredReference = reference ? parseReference(reference) : null;
+        if (structuredReference) {
+          item.referenceRange = structuredReference.referenceRange;
+          item.referenceLow = structuredReference.referenceLow;
+          item.referenceHigh = structuredReference.referenceHigh;
+          item.isAbnormal = isOutsideReference(item.parsedNumericValue, structuredReference);
+        }
+        output.push(item);
+      }
+    }
+  }
+  return output;
+}
+
 function extractLabCandidates(analyzeResult) {
-  const candidates = [];
+  const candidates = extractTableCandidates(analyzeResult).map(item => ({ item, page: item.sourcePageNumber, index: -1, bounds: null }));
   const references = [];
   const pages = Array.isArray(analyzeResult && analyzeResult.pages) ? analyzeResult.pages : [];
 
