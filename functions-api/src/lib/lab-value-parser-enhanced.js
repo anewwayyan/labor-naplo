@@ -20,7 +20,7 @@ function numberOf(value) {
 
 function parseReference(value) {
   const text = String(value || '').replace(/\s+/g, ' ').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const a = numberOf(compound[2]);
     const b = numberOf(compound[4]);
@@ -29,7 +29,7 @@ function parseReference(value) {
     if (!lower || !upper || lower.n === null || upper.n === null || lower.n > upper.n) return null;
     return { referenceRange: text, referenceLow: lower.n, referenceHigh: upper.n };
   }
-  const limit = text.match(new RegExp('^([<>≤≥])\s*(' + NUMBER + ')'));
+  const limit = text.match(new RegExp('^([<>≤≥])\\s*(' + NUMBER + ')'));
   if (limit) {
     const n = numberOf(limit[2]);
     if (n === null) return null;
@@ -39,9 +39,17 @@ function parseReference(value) {
       referenceHigh: limit[1] === '<' || limit[1] === '≤' ? n : null
     };
   }
-  const range = text.match(new RegExp('(' + NUMBER + ')\s*(?:-|–|—|\\bto\\b)\s*(' + NUMBER + ')', 'i'));
-  if (!range) {
-    const scalar = text.match(new RegExp('^(' + NUMBER + ')
+  const range = text.match(new RegExp('(' + NUMBER + ')\\s*(?:-|–|—|\\bto\\b)\\s*(' + NUMBER + ')', 'i'));
+  if (range) {
+    const low = numberOf(range[1]);
+    const high = numberOf(range[2]);
+    if (low === null || high === null || low > high) return null;
+    return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
+  }
+  const scalar = text.match(new RegExp('^(' + NUMBER + ')$'));
+  if (scalar) return { referenceRange: scalar[1].replace(',', '.'), referenceLow: null, referenceHigh: null };
+  return null;
+}
 
 function isOutsideReference(value, reference) {
   if (value === null || value === undefined) return null;
