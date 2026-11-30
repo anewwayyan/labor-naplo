@@ -4,7 +4,8 @@ const { parseLabLine } = require('./lab-value-parser');
 
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
-const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;\nconst REPORT_FOOTER_LINE = /^(?:budapest|\p{L}[\p{L} .'-]{1,60}),?\\s+\\d{4}\\.\\s*\\d{1,2}\\.\\s*\\d{1,2}\\.?$/iu;
+const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
+const REPORT_FOOTER_LINE = /^(?:budapest|\p{L}[\p{L} .'-]{1,60}),?\\s+\\d{4}\\.\\s*\\d{1,2}\\.\\s*\\d{1,2}\\.?$/iu;
 
 function normalizeParameterName(value) {\n  return String(value || '').replace(/^\\s*[-–—•]\\s+/, '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction numberOf(value) {
   const normalized = String(value || '').replace(/\s/g, '').replace(',', '.');
@@ -234,7 +235,8 @@ function extractTableCandidates(analyzeResult) {
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
-      let unit = String(unitCell?.content || '').trim();\n      if (/kreatinin/i.test(name) && /^mol\\s*\\/\\s*l$/i.test(unit)) unit = 'µmol/L';
+      let unit = String(unitCell?.content || '').trim();
+      if (/kreatinin/i.test(name) && /^mol\s*\/\s*l$/i.test(unit)) unit = 'µmol/L';
       const reference = String(referenceCell?.content || '').trim();
       const page = pageNumber || tablePageNumber(
         { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
