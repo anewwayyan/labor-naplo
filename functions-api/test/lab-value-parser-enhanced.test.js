@@ -197,3 +197,17 @@ test('ignores city and date footer lines', () => {
   });
   assert.equal(result.length, 0);
 });
+
+
+test('normalizes leading report bullets so the same test name deduplicates', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: '- Fehérvérsejtszám', boundingRegions: [] },
+      { content: 'Eredmény: 8.90 G/L', boundingRegions: [] },
+      { content: 'Fehérvérsejtszám', boundingRegions: [] },
+      { content: 'Eredmény: 8.90 G/L', boundingRegions: [] }
+    ] }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Fehérvérsejtszám');
+});
