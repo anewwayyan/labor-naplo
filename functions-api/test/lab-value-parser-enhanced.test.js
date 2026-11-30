@@ -146,3 +146,54 @@ test('extracts a headerless table by identifying the numeric result column', () 
   assert.equal(result[0].unit, 'ng/mL');
   assert.equal(result[0].referenceRange, '15–150');
 });
+
+
+test('extracts eGFR value from a merged name-and-result table cell', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, rowSpan: 2, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'LELET' },
+    { rowIndex: 1, columnIndex: 1, content: 'Mért érték' },
+    { rowIndex: 1, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 1, columnIndex: 3, content: 'Referencia-tartomány' },
+    { rowIndex: 2, columnIndex: 0, columnSpan: 2, content: 'eGFR-EPI (ml/min/1.73m2) 63' },
+    { rowIndex: 2, columnIndex: 2, content: 'mL/min' },
+    { rowIndex: 2, columnIndex: 3, content: '90' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 1);
+  assert.match(result[0].rawParameterName, /^eGFR-EPI/);
+  assert.equal(result[0].rawValue, '63');
+  assert.equal(result[0].unit, 'mL/min');
+  assert.equal(result[0].referenceRange, '90');
+});
+
+test('normalizes OCR-dropped micro sign for creatinine table unit', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'Eredmény' },
+    { rowIndex: 0, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 0, columnIndex: 3, content: 'Referencia' },
+    { rowIndex: 1, columnIndex: 0, content: 'Szérum kreatinin' },
+    { rowIndex: 1, columnIndex: 1, content: '126' },
+    { rowIndex: 1, columnIndex: 2, content: 'mol/L' },
+    { rowIndex: 1, columnIndex: 3, content: '49 - 104' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].unit, 'µmol/L');
+});
+
+test('ignores city and date footer lines', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'Budapest, 2025. 01. 08.', boundingRegions: [] }
+    ] }]
+  });
+  assert.equal(result.length, 0);
+});
