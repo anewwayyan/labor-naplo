@@ -111,7 +111,11 @@ app.http('extractReportValues', {
       const reportId = request.params.reportId;
       if (!GUID_RE.test(reportId || '')) return response(400, 'invalid_report_id', 'Érvénytelen leletazonosító.');
 
-      const existing = await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+      // Debug mode deliberately bypasses cached extraction results so OCR can be rerun
+      // for diagnostics without changing or duplicating the saved lab values.
+      const debugRequested = request.query.get('debug') === '1' &&
+        process.env.ENABLE_OCR_DEBUG === 'true';
+      const existing = debugRequested ? { recordset: [] } : await withUserDatabaseContext(user, async ({ sql, transaction }) =>
         new sql.Request(transaction)
           .input('reportId', sql.UniqueIdentifier, reportId)
           .input('tenantId', sql.UniqueIdentifier, user.tenantId)
@@ -166,7 +170,7 @@ app.http('extractReportValues', {
       const analyzeResult = await analyzeWithDocumentIntelligence(pdf);
 
       // Owner-authenticated, opt-in diagnostics. Never log OCR text or expose it by default.
-      if (request.query.get('debug') === '1' && process.env.ENABLE_OCR_DEBUG === 'true') {
+      if (debugRequested) {
         const pages = Array.isArray(analyzeResult.pages) ? analyzeResult.pages : [];
         return {
           status: 200,
