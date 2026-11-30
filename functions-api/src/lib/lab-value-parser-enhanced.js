@@ -6,7 +6,7 @@ const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;\nconst REPORT_FOOTER_LINE = /^(?:budapest|\p{L}[\p{L} .'-]{1,60}),?\\s+\\d{4}\\.\\s*\\d{1,2}\\.\\s*\\d{1,2}\\.?$/iu;
 
-function numberOf(value) {
+function normalizeParameterName(value) {\n  return String(value || '').replace(/^\\s*[-–—•]\\s+/, '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction numberOf(value) {
   const normalized = String(value || '').replace(/\s/g, '').replace(',', '.');
   if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return null;
   const result = Number(normalized);
@@ -234,7 +234,7 @@ function extractTableCandidates(analyzeResult) {
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
-      const unit = String(unitCell?.content || '').trim();
+      let unit = String(unitCell?.content || '').trim();\n      if (/kreatinin/i.test(name) && /^mol\\s*\\/\\s*l$/i.test(unit)) unit = 'µmol/L';
       const reference = String(referenceCell?.content || '').trim();
       const page = pageNumber || tablePageNumber(
         { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
@@ -290,7 +290,7 @@ function extractLabCandidates(analyzeResult) {
 
       const namedParameter = text.match(/^(?:vizsgálat(?: neve)?|test name)\s*[:：]\s*(.+)$/i);
       if (namedParameter) {
-        pendingParameterName = namedParameter[1].trim();
+        pendingParameterName = normalizeParameterName(namedParameter[1]);
         continue;
       }
       if (/^(?:vizsgálat(?: neve)?|test name)$/i.test(text)) {
@@ -309,7 +309,7 @@ function extractLabCandidates(analyzeResult) {
       }
 
       if (FIELD_LABEL.test(text)) continue;
-      const item = parseLabLine(text, page.pageNumber);
+      const item = parseLabLine(normalizeParameterName(text), page.pageNumber);
       if (item) {
         candidates.push({ item, page: page.pageNumber, index, bounds });
         pendingParameterName = null;
@@ -318,7 +318,7 @@ function extractLabCandidates(analyzeResult) {
 
       if (text.length <= 100 && /[a-záéíóöőúüű]/i.test(text) &&
           !/\d/.test(text) && !/:/.test(text) && !METADATA_LINE.test(text)) {
-        pendingParameterName = text;
+        pendingParameterName = normalizeParameterName(text);
       } else {
         pendingParameterName = null;
       }
