@@ -244,7 +244,16 @@ function extractTableCandidates(analyzeResult) {
         { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
       );
       const item = parseLabLine([name, value, unit, reference].filter(Boolean).join(' '), page);
-      if (item) output.push(item);
+      if (item) {
+        const structuredReference = reference ? parseReference(reference) : null;
+        if (structuredReference) {
+          item.referenceRange = structuredReference.referenceRange;
+          item.referenceLow = structuredReference.referenceLow;
+          item.referenceHigh = structuredReference.referenceHigh;
+          item.isAbnormal = isOutsideReference(item.parsedNumericValue, structuredReference);
+        }
+        output.push(item);
+      }
     }
   }
   return output;
