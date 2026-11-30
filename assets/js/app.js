@@ -357,6 +357,7 @@ const reviewValuesContainer = document.getElementById('reviewValues');
 const reviewReportName = document.getElementById('reviewReportName');
 const reviewStatus = document.getElementById('reviewStatus');
 const approveValuesButton = document.getElementById('approveValuesButton');
+const cancelReviewButton = document.getElementById('cancelReviewButton');
 const labValuesList = document.getElementById('labValuesList');
 const labValuesEmpty = document.getElementById('labValuesEmpty');
 const labValuesError = document.getElementById('labValuesError');
@@ -508,6 +509,17 @@ function isOutsideReference(value, range) {
   if (range.operator === '≥') return value < range.low;
   return value < range.low || value > range.high;
 }
+
+cancelReviewButton.addEventListener('click', () => {
+  if (!activeReviewReport) return;
+  reviewPanel.hidden = true;
+  activeReviewReport = null;
+  reviewItems = [];
+  approveValuesButton.disabled = false;
+  reportsLoaded = false;
+  navigate('documents');
+  showToast('Az ellenőrzés megszakítva. A lelet nem lett jóváhagyva.');
+});
 
 approveValuesButton.addEventListener('click', async () => {
   if (!activeReviewReport || !window.LABORNAPLO_AUTH?.approveReportValues) return;
