@@ -251,10 +251,6 @@
         [
           "Na",
           "und"
-        ],
-        [
-          "Na+",
-          "und"
         ]
       ]
     },
@@ -270,10 +266,6 @@
         [
           "K",
           "und"
-        ],
-        [
-          "K+",
-          "und"
         ]
       ]
     },
@@ -288,10 +280,6 @@
         ],
         [
           "Cl",
-          "und"
-        ],
-        [
-          "Cl-",
           "und"
         ]
       ]
@@ -544,10 +532,6 @@
         [
           "HGB",
           "und"
-        ],
-        [
-          "Hgb",
-          "und"
         ]
       ]
     },
@@ -680,10 +664,6 @@
         [
           "FT4",
           "und"
-        ],
-        [
-          "fT4",
-          "und"
         ]
       ]
     },
@@ -698,10 +678,6 @@
         ],
         [
           "FT3",
-          "und"
-        ],
-        [
-          "fT3",
           "und"
         ]
       ]
@@ -729,12 +705,7 @@
       "canonicalName": "Ferritin",
       "category": "Vasanyagcsere",
       "specimen": "vér",
-      "aliases": [
-        [
-          "Ferritin",
-          "en"
-        ]
-      ]
+      "aliases": []
     },
     {
       "canonicalName": "Transzferrin",
@@ -781,10 +752,6 @@
         ],
         [
           "25-OH-D",
-          "und"
-        ],
-        [
-          "25(OH)D",
           "und"
         ],
         [
