@@ -815,6 +815,8 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
 .review-remove { width: 36px; height: 38px; border: 1px solid #ead4d8; border-radius: 9px; background: #fbf1f2; color: #984653; font-size: 19px; cursor: pointer; }
 .review-remove:hover { background: #f5e3e6; }
 .review-actions { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
+.review-action-buttons { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.review-action-buttons .secondary-btn, .review-action-buttons .primary-btn { white-space: nowrap; }
 .review-status-message { margin: 0; color: var(--muted); font-size: 12px; }
 .review-status-message[data-state="error"] { color: #a33d4c; }
 .review-status-message[data-state="success"] { color: var(--primary-dark); }
@@ -833,6 +835,8 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
   .review-remove { justify-self: end; }
   .review-actions { align-items: stretch; flex-direction: column; }
   .review-actions .primary-btn { width: 100%; }
+  .review-action-buttons { width: 100%; flex-direction: column-reverse; }
+  .review-action-buttons .secondary-btn, .review-action-buttons .primary-btn { width: 100%; }
   .review-panel-head { align-items: flex-start; }
 }
 
