@@ -8,7 +8,7 @@ const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|le
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
 function normalizeParameterName(value) {
-  return String(value || '').replace(/^\s*[-–—•]\s+/, '').replace(/\s+/g, ' ').trim();
+  return String(value || '').replace(/^\s*[-–—•]\s*/, '').replace(/\s+/g, ' ').trim();
 }
 
 function numberOf(value) {
@@ -240,6 +240,9 @@ function extractTableCandidates(analyzeResult) {
         const merged = name.match(/^(.*?)\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/u);
         if (merged) { name = normalizeParameterName(merged[1]); value = merged[2].trim(); }
       }
+      // Some OCR tables merge the eGFR label, parenthetical description, and result.
+      // Keep the canonical analyte name and leave its unit in the dedicated unit cell.
+      if (/^eGFR(?:-EPI)?(?:\\s|\\(|$)/i.test(name)) name = 'eGFR-EPI';
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
