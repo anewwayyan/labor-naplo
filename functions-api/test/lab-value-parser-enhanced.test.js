@@ -231,8 +231,7 @@ test('prefers the structured eGFR table result over its duplicate OCR text line'
       pageNumber: 1,
       lines: [
         { content: 'Vizsgálat neveEredményMértékegységReferencia-tartomány', boundingRegions: [] },
-        { content: 'eGFR-EPI (ml/min/1.73m2)', boundingRegions: [] },
-        { content: '63', boundingRegions: [] }
+        { content: 'eGFR-EPI (ml/min/1.73m2) 63', boundingRegions: [] }
       ]
     }],
     tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
