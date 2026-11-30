@@ -5,6 +5,11 @@ const { parseLabLine } = require('./lab-value-parser');
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
+const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
+
+function normalizeParameterName(value) {
+  return String(value || '').replace(/^\s*[-–—•]\s*/, '').replace(/\s+/g, ' ').trim();
+}
 
 function numberOf(value) {
   const normalized = String(value || '').replace(/\s/g, '').replace(',', '.');
@@ -35,17 +40,19 @@ function parseReference(value) {
     };
   }
   const range = text.match(new RegExp('(' + NUMBER + ')\\s*(?:-|–|—|\\bto\\b)\\s*(' + NUMBER + ')', 'i'));
-  if (!range) return null;
-  const low = numberOf(range[1]);
-  const high = numberOf(range[2]);
-  if (low === null || high === null || low > high) return null;
-  return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
+  if (range) {
+    const low = numberOf(range[1]);
+    const high = numberOf(range[2]);
+    if (low === null || high === null || low > high) return null;
+    return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
+  }
+  return null;
 }
 
 function isOutsideReference(value, reference) {
   if (value === null || value === undefined) return null;
   const text = String(reference.referenceRange || '').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const limits = [
       { operator: compound[1], value: numberOf(compound[2]) },
@@ -149,7 +156,7 @@ function normalizedHeader(value) {
 function headerKind(value) {
   const text = normalizedHeader(value);
   if (/^(vizsgalat|vizsgalat neve|megnevezes|parameter|paramet?r|test name)$/.test(text)) return 'name';
-  if (/^(eredmeny|result|ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
+  if (/^(eredmeny|result|ertek|mert ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
   if (/^(mertekegyseg|egyseg|unit)$/.test(text)) return 'unit';
   if (/^(referencia|referencia tartomany|referencia ertek|ref tartomany|reference|reference range|normal tartomany)$/.test(text)) return 'reference';
   return null;
@@ -176,19 +183,15 @@ function extractTableCandidates(analyzeResult) {
     let columns = null;
     let pageNumber = tablePageNumber(table, null);
 
-    // Locate column roles from the actual table header instead of assuming
-    // that every laboratory uses the same order or wording.
-    for (const [rowIndex, cells] of orderedRows) {
-      const detected = {};
-      for (const cell of cells) {
-        const kind = headerKind(cell.content);
-        if (kind) detected[kind] = cell.columnIndex;
-      }
-      if (detected.name !== undefined && detected.value !== undefined) {
-        columns = detected;
-        break;
-      }
+    // Locate column roles from the actual table header. Header cells may
+    // occupy different rows (or span rows), so collect recognized labels
+    // across the table rather than requiring them to share one row.
+    const detected = {};
+    for (const cell of table.cells) {
+      const kind = headerKind(cell.content);
+      if (kind && detected[kind] === undefined) detected[kind] = cell.columnIndex;
     }
+    if (detected.name !== undefined && detected.value !== undefined) columns = detected;
 
     for (const [rowIndex, cells] of orderedRows) {
       const byColumn = cells.slice().sort((a, b) => a.columnIndex - b.columnIndex);
@@ -203,9 +206,10 @@ function extractTableCandidates(analyzeResult) {
       let valueCell;
       let unitCell = null;
       let referenceCell = null;
+      let mergedEgrCell = null;
 
       if (columns) {
-        const get = index => byColumn.find(cell => cell.columnIndex === index);
+        const get = index => byColumn.find(cell => cell.columnIndex <= index && cell.columnIndex + (Number(cell.columnSpan) || 1) > index);
         nameCell = get(columns.name);
         valueCell = get(columns.value);
         unitCell = columns.unit === undefined ? null : get(columns.unit);
@@ -233,19 +237,44 @@ function extractTableCandidates(analyzeResult) {
         unitCell = after.find(cell => cell !== referenceCell && String(cell.content || '').trim());
       }
 
-      const name = String(nameCell?.content || '').replace(/\s+/g, ' ').trim();
-      const value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      const egrCell = byColumn.find(cell => /^eGFR(?:-EPI)?\b/i.test(String(cell.content || '').trim()) && /\s[<>≤≥]?\s*-?\d/i.test(String(cell.content || '')));
+      if (egrCell) {
+        nameCell = egrCell;
+        valueCell = egrCell;
+        mergedEgrCell = String(egrCell.content || '').replace(/\s+/g, ' ').trim();
+      }
+      let name = normalizeParameterName(nameCell?.content || '');
+      let value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      if (mergedEgrCell) {
+        const egr = mergedEgrCell.match(/^eGFR(?:-EPI)?(?:\s+\([^)]*\))?\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/i);
+        if (egr) { name = 'eGFR-EPI'; value = egr[1].trim(); }
+      }
+      if (nameCell && valueCell && nameCell === valueCell) {
+        const merged = name.match(/^(.*?)\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/u);
+        if (merged) { name = normalizeParameterName(merged[1]); value = merged[2].trim(); }
+      }
+      // Some OCR tables merge the eGFR label, parenthetical description, and result.
+      // Keep the canonical analyte name and leave its unit in the dedicated unit cell.
+      if (/^eGFR(?:-EPI)?(?:\s|\(|$)/i.test(name)) name = 'eGFR-EPI';
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
-      const unit = String(unitCell?.content || '').trim();
+      let unit = String(unitCell?.content || '').trim();
+      if (/kreatinin/i.test(name) && /^mol\s*\/\s*l$/i.test(unit)) unit = 'µmol/L';
       const reference = String(referenceCell?.content || '').trim();
       const page = pageNumber || tablePageNumber(
         { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
       );
       const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
       if (item) {
-        const structuredReference = reference ? parseReference(reference) : null;
+        if (mergedEgrCell) {
+          item.rawParameterName = name;
+          item.rawValue = value;
+          item.parsedNumericValue = numberOf(value);
+          item.unit = unit || item.unit;
+        }
+        const scalarReference = reference.match(/^\d{1,8}(?:[.,]\d{1,6})?$/) ? { referenceRange: reference.replace(',', '.'), referenceLow: null, referenceHigh: null } : null;
+        const structuredReference = reference ? (parseReference(reference) || scalarReference) : null;
         if (structuredReference) {
           item.referenceRange = structuredReference.referenceRange;
           item.referenceLow = structuredReference.referenceLow;
@@ -272,7 +301,7 @@ function extractLabCandidates(analyzeResult) {
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const text = String(line && line.content || '').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
+      if (!text || REPORT_FOOTER_LINE.test(text)) continue;
       const bounds = boundsOf(line);
 
       const referenceLabel = text.match(/^referencia(?:-tartomány|-tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
@@ -294,7 +323,7 @@ function extractLabCandidates(analyzeResult) {
 
       const namedParameter = text.match(/^(?:vizsgálat(?: neve)?|test name)\s*[:：]\s*(.+)$/i);
       if (namedParameter) {
-        pendingParameterName = namedParameter[1].trim();
+        pendingParameterName = normalizeParameterName(namedParameter[1]);
         continue;
       }
       if (/^(?:vizsgálat(?: neve)?|test name)$/i.test(text)) {
@@ -313,7 +342,7 @@ function extractLabCandidates(analyzeResult) {
       }
 
       if (FIELD_LABEL.test(text)) continue;
-      const item = parseLabLine(text, page.pageNumber);
+      const item = parseLabLine(normalizeParameterName(text), page.pageNumber);
       if (item) {
         candidates.push({ item, page: page.pageNumber, index, bounds });
         pendingParameterName = null;
@@ -322,7 +351,7 @@ function extractLabCandidates(analyzeResult) {
 
       if (text.length <= 100 && /[a-záéíóöőúüű]/i.test(text) &&
           !/\d/.test(text) && !/:/.test(text) && !METADATA_LINE.test(text)) {
-        pendingParameterName = text;
+        pendingParameterName = normalizeParameterName(text);
       } else {
         pendingParameterName = null;
       }
