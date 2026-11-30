@@ -46,8 +46,6 @@ function parseReference(value) {
     if (low === null || high === null || low > high) return null;
     return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
   }
-  const scalar = text.match(new RegExp('^(' + NUMBER + ')$'));
-  if (scalar) return { referenceRange: scalar[1].replace(',', '.'), referenceLow: null, referenceHigh: null };
   return null;
 }
 
@@ -258,7 +256,8 @@ function extractTableCandidates(analyzeResult) {
       );
       const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
       if (item) {
-        const structuredReference = reference ? parseReference(reference) : null;
+        const scalarReference = reference.match(/^\d{1,8}(?:[.,]\d{1,6})?$/) ? { referenceRange: reference.replace(',', '.'), referenceLow: null, referenceHigh: null } : null;
+        const structuredReference = reference ? (parseReference(reference) || scalarReference) : null;
         if (structuredReference) {
           item.referenceRange = structuredReference.referenceRange;
           item.referenceLow = structuredReference.referenceLow;
