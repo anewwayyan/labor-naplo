@@ -176,19 +176,15 @@ function extractTableCandidates(analyzeResult) {
     let columns = null;
     let pageNumber = tablePageNumber(table, null);
 
-    // Locate column roles from the actual table header instead of assuming
-    // that every laboratory uses the same order or wording.
-    for (const [rowIndex, cells] of orderedRows) {
-      const detected = {};
-      for (const cell of cells) {
-        const kind = headerKind(cell.content);
-        if (kind) detected[kind] = cell.columnIndex;
-      }
-      if (detected.name !== undefined && detected.value !== undefined) {
-        columns = detected;
-        break;
-      }
+    // Locate column roles from the actual table header. Header cells may
+    // occupy different rows (or span rows), so collect recognized labels
+    // across the table rather than requiring them to share one row.
+    const detected = {};
+    for (const cell of table.cells) {
+      const kind = headerKind(cell.content);
+      if (kind && detected[kind] === undefined) detected[kind] = cell.columnIndex;
     }
+    if (detected.name !== undefined && detected.value !== undefined) columns = detected;
 
     for (const [rowIndex, cells] of orderedRows) {
       const byColumn = cells.slice().sort((a, b) => a.columnIndex - b.columnIndex);
