@@ -234,8 +234,12 @@ function extractTableCandidates(analyzeResult) {
         unitCell = after.find(cell => cell !== referenceCell && String(cell.content || '').trim());
       }
 
-      const name = String(nameCell?.content || '').replace(/\s+/g, ' ').trim();
-      const value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      let name = normalizeParameterName(nameCell?.content || '');
+      let value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      if (nameCell && valueCell && nameCell === valueCell) {
+        const merged = name.match(/^(.*?)\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/u);
+        if (merged) { name = normalizeParameterName(merged[1]); value = merged[2].trim(); }
+      }
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
@@ -274,7 +278,7 @@ function extractLabCandidates(analyzeResult) {
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const text = String(line && line.content || '').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
+      if (!text || REPORT_FOOTER_LINE.test(text)) continue;
       const bounds = boundsOf(line);
 
       const referenceLabel = text.match(/^referencia(?:-tartomány|-tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
