@@ -206,6 +206,7 @@ function extractTableCandidates(analyzeResult) {
       let valueCell;
       let unitCell = null;
       let referenceCell = null;
+      let mergedEgrCell = null;
 
       if (columns) {
         const get = index => byColumn.find(cell => cell.columnIndex <= index && cell.columnIndex + (Number(cell.columnSpan) || 1) > index);
@@ -236,11 +237,14 @@ function extractTableCandidates(analyzeResult) {
         unitCell = after.find(cell => cell !== referenceCell && String(cell.content || '').trim());
       }
 
+      const egrCell = byColumn.find(cell => /^eGFR(?:-EPI)?\b/i.test(String(cell.content || '').trim()) && /\s[<>≤≥]?\s*-?\d/i.test(String(cell.content || '')));
+      if (egrCell) {
+        nameCell = egrCell;
+        valueCell = egrCell;
+        mergedEgrCell = String(egrCell.content || '').replace(/\s+/g, ' ').trim();
+      }
       let name = normalizeParameterName(nameCell?.content || '');
       let value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
-      const mergedEgrCell = nameCell && valueCell && nameCell.content === valueCell.content && /^eGFR(?:-EPI)?\b/i.test(nameCell.content)
-        ? String(nameCell.content).replace(/\s+/g, ' ').trim()
-        : null;
       if (mergedEgrCell) {
         const egr = mergedEgrCell.match(/^eGFR(?:-EPI)?(?:\s+\([^)]*\))?\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/i);
         if (egr) { name = 'eGFR-EPI'; value = egr[1].trim(); }
