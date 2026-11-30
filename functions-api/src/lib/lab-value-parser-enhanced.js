@@ -238,6 +238,13 @@ function extractTableCandidates(analyzeResult) {
 
       let name = normalizeParameterName(nameCell?.content || '');
       let value = String(valueCell?.content || '').replace(/\s+/g, ' ').trim();
+      const mergedEgrCell = nameCell && valueCell && nameCell.content === valueCell.content && /^eGFR(?:-EPI)?\b/i.test(nameCell.content)
+        ? String(nameCell.content).replace(/\s+/g, ' ').trim()
+        : null;
+      if (mergedEgrCell) {
+        const egr = mergedEgrCell.match(/^eGFR(?:-EPI)?(?:\s+\([^)]*\))?\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/i);
+        if (egr) { name = 'eGFR-EPI'; value = egr[1].trim(); }
+      }
       if (nameCell && valueCell && nameCell === valueCell) {
         const merged = name.match(/^(.*?)\s+([<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?)$/u);
         if (merged) { name = normalizeParameterName(merged[1]); value = merged[2].trim(); }
@@ -256,7 +263,7 @@ function extractTableCandidates(analyzeResult) {
       );
       const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
       if (item) {
-        if (name === 'eGFR-EPI') {
+        if (mergedEgrCell) {
           item.rawParameterName = name;
           item.rawValue = value;
           item.parsedNumericValue = numberOf(value);
