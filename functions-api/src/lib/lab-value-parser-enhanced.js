@@ -256,6 +256,12 @@ function extractTableCandidates(analyzeResult) {
       );
       const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
       if (item) {
+        if (name === 'eGFR-EPI') {
+          item.rawParameterName = name;
+          item.rawValue = value;
+          item.parsedNumericValue = numberOf(value);
+          item.unit = unit || item.unit;
+        }
         const scalarReference = reference.match(/^\d{1,8}(?:[.,]\d{1,6})?$/) ? { referenceRange: reference.replace(',', '.'), referenceLow: null, referenceHigh: null } : null;
         const structuredReference = reference ? (parseReference(reference) || scalarReference) : null;
         if (structuredReference) {
