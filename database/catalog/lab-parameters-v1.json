@@ -1,0 +1,816 @@
+{
+  "schemaVersion": 1,
+  "locale": "hu-HU",
+  "status": "starter-catalog",
+  "normalization": {
+    "description": "Case-insensitive matching; trim and collapse whitespace; remove accents and harmless punctuation for lookup. Do not use fuzzy matching for automatic approval.",
+    "rule": "NFD diacritic removal, lowercase, replace non-alphanumeric runs with one space, trim"
+  },
+  "parameters": [
+    {
+      "canonicalName": "Glükóz",
+      "category": "Szénhidrát-anyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Glucose",
+          "en"
+        ],
+        [
+          "GLU",
+          "und"
+        ],
+        [
+          "Vércukor",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "HbA1c",
+      "category": "Szénhidrát-anyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Hemoglobin A1c",
+          "en"
+        ],
+        [
+          "Glycated hemoglobin",
+          "en"
+        ],
+        [
+          "Glikált hemoglobin",
+          "hu"
+        ],
+        [
+          "HgbA1c",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Inzulin",
+      "category": "Szénhidrát-anyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Insulin",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Triglicerid",
+      "category": "Lipidanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Trigliceridek",
+          "hu"
+        ],
+        [
+          "Triglyceride",
+          "en"
+        ],
+        [
+          "Triglycerides",
+          "en"
+        ],
+        [
+          "Trig",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Összkoleszterin",
+      "category": "Lipidanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Total cholesterol",
+          "en"
+        ],
+        [
+          "Cholesterol",
+          "en"
+        ],
+        [
+          "CHOL",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "HDL-koleszterin",
+      "category": "Lipidanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "HDL cholesterol",
+          "en"
+        ],
+        [
+          "HDL-C",
+          "und"
+        ],
+        [
+          "HDL",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "LDL-koleszterin",
+      "category": "Lipidanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "LDL cholesterol",
+          "en"
+        ],
+        [
+          "LDL-C",
+          "und"
+        ],
+        [
+          "LDL",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Kreatinin (szérum)",
+      "category": "Vesefunkció",
+      "specimen": "szérum",
+      "aliases": [
+        [
+          "Serum creatinine",
+          "en"
+        ],
+        [
+          "Creatinine serum",
+          "en"
+        ],
+        [
+          "Kreatinin",
+          "hu"
+        ],
+        [
+          "CREA",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Kreatinin (vizelet)",
+      "category": "Vesefunkció",
+      "specimen": "vizelet",
+      "aliases": [
+        [
+          "Urine creatinine",
+          "en"
+        ],
+        [
+          "Urinary creatinine",
+          "en"
+        ],
+        [
+          "Vizelet kreatinin",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "eGFR",
+      "category": "Vesefunkció",
+      "specimen": "vérből számított",
+      "aliases": [
+        [
+          "eGFR-EPI",
+          "und"
+        ],
+        [
+          "GFR estimated",
+          "en"
+        ],
+        [
+          "Estimated glomerular filtration rate",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Karbamid",
+      "category": "Vesefunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Urea",
+          "en"
+        ],
+        [
+          "BUN",
+          "und"
+        ],
+        [
+          "Karbamid-nitrogén",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Húgysav",
+      "category": "Vesefunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Uric acid",
+          "en"
+        ],
+        [
+          "Urate",
+          "en"
+        ],
+        [
+          "UA",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Nátrium",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Sodium",
+          "en"
+        ],
+        [
+          "Na",
+          "und"
+        ],
+        [
+          "Na+",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Kálium",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Potassium",
+          "en"
+        ],
+        [
+          "K",
+          "und"
+        ],
+        [
+          "K+",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Klorid",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Chloride",
+          "en"
+        ],
+        [
+          "Cl",
+          "und"
+        ],
+        [
+          "Cl-",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Kalcium",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Calcium",
+          "en"
+        ],
+        [
+          "Ca",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Magnézium",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Magnesium",
+          "en"
+        ],
+        [
+          "Mg",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Foszfát",
+      "category": "Elektrolitok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Phosphate",
+          "en"
+        ],
+        [
+          "Inorganic phosphate",
+          "en"
+        ],
+        [
+          "PO4",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "AST (GOT)",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Aspartate aminotransferase",
+          "en"
+        ],
+        [
+          "ASAT",
+          "und"
+        ],
+        [
+          "GOT",
+          "und"
+        ],
+        [
+          "AST",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "ALT (GPT)",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Alanine aminotransferase",
+          "en"
+        ],
+        [
+          "ALAT",
+          "und"
+        ],
+        [
+          "GPT",
+          "und"
+        ],
+        [
+          "ALT",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Gamma-GT",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Gamma glutamyl transferase",
+          "en"
+        ],
+        [
+          "GGT",
+          "und"
+        ],
+        [
+          "γ-GT",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Alkalikus foszfatáz",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Alkaline phosphatase",
+          "en"
+        ],
+        [
+          "ALP",
+          "und"
+        ],
+        [
+          "AP",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Bilirubin (összes)",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Total bilirubin",
+          "en"
+        ],
+        [
+          "Bilirubin total",
+          "en"
+        ],
+        [
+          "TBIL",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Bilirubin (direkt)",
+      "category": "Májfunkció",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Direct bilirubin",
+          "en"
+        ],
+        [
+          "Conjugated bilirubin",
+          "en"
+        ],
+        [
+          "DBIL",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "CRP",
+      "category": "Gyulladás",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "C-reactive protein",
+          "en"
+        ],
+        [
+          "C reaktív protein",
+          "hu"
+        ],
+        [
+          "CRP high sensitivity",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Vörösvértestszám",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Red blood cell count",
+          "en"
+        ],
+        [
+          "Erythrocytes",
+          "en"
+        ],
+        [
+          "RBC",
+          "und"
+        ],
+        [
+          "VVT",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Fehérvérsejtszám",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "White blood cell count",
+          "en"
+        ],
+        [
+          "Leukocytes",
+          "en"
+        ],
+        [
+          "WBC",
+          "und"
+        ],
+        [
+          "FVS",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Hemoglobin",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Haemoglobin",
+          "en"
+        ],
+        [
+          "HGB",
+          "und"
+        ],
+        [
+          "Hgb",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Hematokrit",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Hematocrit",
+          "en"
+        ],
+        [
+          "Haematocrit",
+          "en"
+        ],
+        [
+          "HCT",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Trombocitaszám",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Platelet count",
+          "en"
+        ],
+        [
+          "Thrombocytes",
+          "en"
+        ],
+        [
+          "PLT",
+          "und"
+        ],
+        [
+          "Trombociták",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "MCV",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Mean corpuscular volume",
+          "en"
+        ],
+        [
+          "Átlagos vörösvértest-térfogat",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "MCH",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Mean corpuscular hemoglobin",
+          "en"
+        ],
+        [
+          "Átlagos hemoglobin-tartalom",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "MCHC",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Mean corpuscular hemoglobin concentration",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "RDW",
+      "category": "Vérkép",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Red cell distribution width",
+          "en"
+        ],
+        [
+          "Vörösvértest-eloszlási szélesség",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "TSH",
+      "category": "Pajzsmirigy",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Thyroid stimulating hormone",
+          "en"
+        ],
+        [
+          "Tireoidea-stimuláló hormon",
+          "hu"
+        ],
+        [
+          "Tireotropin",
+          "hu"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Szabad T4",
+      "category": "Pajzsmirigy",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Free T4",
+          "en"
+        ],
+        [
+          "FT4",
+          "und"
+        ],
+        [
+          "fT4",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Szabad T3",
+      "category": "Pajzsmirigy",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Free T3",
+          "en"
+        ],
+        [
+          "FT3",
+          "und"
+        ],
+        [
+          "fT3",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Vas",
+      "category": "Vasanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Iron",
+          "en"
+        ],
+        [
+          "Fe",
+          "und"
+        ],
+        [
+          "Serum iron",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Ferritin",
+      "category": "Vasanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Ferritin",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Transzferrin",
+      "category": "Vasanyagcsere",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Transferrin",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "B12-vitamin",
+      "category": "Vitaminok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Vitamin B12",
+          "en"
+        ],
+        [
+          "Cobalamin",
+          "en"
+        ],
+        [
+          "Kobalamin",
+          "hu"
+        ],
+        [
+          "B12",
+          "und"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "D-vitamin (25-OH)",
+      "category": "Vitaminok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "25-hydroxy vitamin D",
+          "en"
+        ],
+        [
+          "25-OH-D",
+          "und"
+        ],
+        [
+          "25(OH)D",
+          "und"
+        ],
+        [
+          "Calcidiol",
+          "en"
+        ]
+      ]
+    },
+    {
+      "canonicalName": "Folsav",
+      "category": "Vitaminok",
+      "specimen": "vér",
+      "aliases": [
+        [
+          "Folate",
+          "en"
+        ],
+        [
+          "Folic acid",
+          "en"
+        ],
+        [
+          "B9-vitamin",
+          "hu"
+        ]
+      ]
+    }
+  ]
+}
