@@ -20,7 +20,7 @@ function numberOf(value) {
 
 function parseReference(value) {
   const text = String(value || '').replace(/\s+/g, ' ').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const a = numberOf(compound[2]);
     const b = numberOf(compound[4]);
@@ -29,7 +29,7 @@ function parseReference(value) {
     if (!lower || !upper || lower.n === null || upper.n === null || lower.n > upper.n) return null;
     return { referenceRange: text, referenceLow: lower.n, referenceHigh: upper.n };
   }
-  const limit = text.match(new RegExp('^([<>≤≥])\\s*(' + NUMBER + ')'));
+  const limit = text.match(new RegExp('^([<>≤≥])\s*(' + NUMBER + ')'));
   if (limit) {
     const n = numberOf(limit[2]);
     if (n === null) return null;
@@ -39,7 +39,7 @@ function parseReference(value) {
       referenceHigh: limit[1] === '<' || limit[1] === '≤' ? n : null
     };
   }
-  const range = text.match(new RegExp('(' + NUMBER + ')\\s*(?:-|–|—|\\bto\\b)\\s*(' + NUMBER + ')', 'i'));
+  const range = text.match(new RegExp('(' + NUMBER + ')\s*(?:-|–|—|\\bto\\b)\s*(' + NUMBER + ')', 'i'));
   if (!range) return null;
   const low = numberOf(range[1]);
   const high = numberOf(range[2]);
@@ -50,7 +50,7 @@ function parseReference(value) {
 function isOutsideReference(value, reference) {
   if (value === null || value === undefined) return null;
   const text = String(reference.referenceRange || '').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const limits = [
       { operator: compound[1], value: numberOf(compound[2]) },
@@ -242,7 +242,7 @@ function extractTableCandidates(analyzeResult) {
       }
       // Some OCR tables merge the eGFR label, parenthetical description, and result.
       // Keep the canonical analyte name and leave its unit in the dedicated unit cell.
-      if (/^eGFR(?:-EPI)?(?:\\s|\\(|$)/i.test(name)) name = 'eGFR-EPI';
+      if (/^eGFR(?:-EPI)?(?:\s|\(|$)/i.test(name)) name = 'eGFR-EPI';
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
       if (METADATA_LINE.test(name) || headerKind(name)) continue;
 
