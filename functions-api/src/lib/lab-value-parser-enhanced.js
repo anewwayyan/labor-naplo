@@ -5,9 +5,13 @@ const { parseLabLine } = require('./lab-value-parser');
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
-const REPORT_FOOTER_LINE = /^(?:budapest|\p{L}[\p{L} .'-]{1,60}),?\\s+\\d{4}\\.\\s*\\d{1,2}\\.\\s*\\d{1,2}\\.?$/iu;
+const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
-function normalizeParameterName(value) {\n  return String(value || '').replace(/^\\s*[-–—•]\\s+/, '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction numberOf(value) {
+function normalizeParameterName(value) {
+  return String(value || '').replace(/^\s*[-–—•]\s+/, '').replace(/\s+/g, ' ').trim();
+}
+
+function numberOf(value) {
   const normalized = String(value || '').replace(/\s/g, '').replace(',', '.');
   if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return null;
   const result = Number(normalized);
