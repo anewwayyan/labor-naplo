@@ -41,3 +41,62 @@ test('preserves conventional one-line laboratory rows', () => {
   assert.equal(result[0].rawParameterName, 'CRP');
   assert.equal(result[0].parsedNumericValue, 10);
 });
+
+
+test('does not attach a distant reference line to an unrelated earlier result', () => {
+  const line = (content, top) => ({
+    content,
+    boundingRegions: [{ polygon: [1, top, 4, top, 4, top + 0.2, 1, top + 0.2] }]
+  });
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      line('Glükóz 5.1 mmol/L', 1),
+      line('Koleszterin 4.6 mmol/L', 4),
+      line('Referencia: < 5.2 mmol/L', 6)
+    ] }]
+  });
+  assert.equal(result.length, 2);
+  assert.equal(result[0].referenceRange, null);
+  assert.equal(result[1].referenceRange, null);
+});
+
+test('does not overwrite an inline reference with a detached reference line', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'Glükóz 5.1 mmol/L 3.9-5.6' },
+      { content: 'Referencia: < 5.0 mmol/L' }
+    ] }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].referenceRange, '3.9–5.6');
+  assert.equal(result[0].isAbnormal, false);
+});
+
+test('keeps inclusive and exclusive reference boundaries distinct', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'A 5 mmol/L' },
+      { content: 'Referencia: < 5' },
+      { content: 'B 5 mmol/L' },
+      { content: 'Referencia: ≤ 5' },
+      { content: 'C 5 mmol/L' },
+      { content: 'Referencia: > 5' },
+      { content: 'D 5 mmol/L' },
+      { content: 'Referencia: ≥ 5' }
+    ] }]
+  });
+  assert.deepEqual(result.map(item => item.isAbnormal), [true, false, true, false]);
+});
+
+test('does not lose a separate reference value when OCR inserts a blank line', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'Glükóz 5.1 mmol/L' },
+      { content: 'Referencia' },
+      { content: '' },
+      { content: '3.9-5.6 mmol/L' }
+    ] }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].referenceRange, '3.9–5.6');
+});
