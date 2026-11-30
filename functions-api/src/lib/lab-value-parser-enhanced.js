@@ -156,7 +156,7 @@ function normalizedHeader(value) {
 function headerKind(value) {
   const text = normalizedHeader(value);
   if (/^(vizsgalat|vizsgalat neve|megnevezes|parameter|paramet?r|test name)$/.test(text)) return 'name';
-  if (/^(eredmeny|result|ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
+  if (/^(eredmeny|result|ertek|mert ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
   if (/^(mertekegyseg|egyseg|unit)$/.test(text)) return 'unit';
   if (/^(referencia|referencia tartomany|referencia ertek|ref tartomany|reference|reference range|normal tartomany)$/.test(text)) return 'reference';
   return null;
