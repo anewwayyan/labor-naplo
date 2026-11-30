@@ -243,7 +243,7 @@ function extractTableCandidates(analyzeResult) {
       const page = pageNumber || tablePageNumber(
         { boundingRegions: valueCell?.boundingRegions || nameCell?.boundingRegions }, 1
       );
-      const item = parseLabLine([name, value, unit, reference].filter(Boolean).join(' '), page);
+      const item = parseLabLine([name, value, unit].filter(Boolean).join(' '), page);
       if (item) {
         const structuredReference = reference ? parseReference(reference) : null;
         if (structuredReference) {
