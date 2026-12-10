@@ -10,6 +10,7 @@ const {
   withUserDatabaseContext,
   DatabaseConfigurationError
 } = require('../lib/database');
+const { normalizeParameterName } = require('../lib/parameter-normalizer');
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -155,6 +156,7 @@ app.http('approveReportValues', {
             .input('reportId', sql.UniqueIdentifier, reportId)
             .input('extractedValueId', sql.UniqueIdentifier, item.extractedValueId)
             .input('name', sql.NVarChar(200), item.parameterName)
+            .input('normalizedName', sql.NVarChar(150), normalizeParameterName(item.parameterName))
             .input('numeric', sql.Decimal(18, 6), item.valueNumeric)
             .input('text', sql.NVarChar(200), item.valueText)
             .input('unit', sql.NVarChar(50), item.unit)
@@ -164,12 +166,19 @@ app.http('approveReportValues', {
             .input('abnormal', sql.Bit, item.isAbnormal)
             .query(`
               INSERT INTO dbo.LabValues
-                (TenantId, OwnerUserId, ReportId, ExtractedValueId, OriginalParameterName,
+                (TenantId, OwnerUserId, ReportId, ExtractedValueId, ParameterId, OriginalParameterName,
                  ValueNumeric, ValueText, Unit, ReferenceRange, ReferenceLow, ReferenceHigh, IsAbnormal)
               OUTPUT inserted.LabValueId AS labValueId
-              VALUES
-                (@tenantId, @ownerUserId, @reportId, @extractedValueId, @name,
-                 @numeric, @text, @unit, @range, @low, @high, @abnormal);
+              SELECT @tenantId, @ownerUserId, @reportId, @extractedValueId, matched.ParameterId, @name,
+                @numeric, @text, @unit, @range, @low, @high, @abnormal
+              FROM (SELECT 1 AS singleton) seed
+              OUTER APPLY (
+                SELECT TOP (1) p.ParameterId
+                FROM dbo.LabParameterAliases a
+                INNER JOIN dbo.LabParameters p ON p.ParameterId = a.ParameterId AND p.IsActive = 1
+                WHERE a.NormalizedAlias = @normalizedName
+                ORDER BY a.AliasId
+              ) matched;
             `);
           const labValueId = inserted.recordset[0].labValueId;
           const snapshot = JSON.stringify({ ...item, labValueId });
@@ -229,7 +238,8 @@ app.http('listLabValues', {
           .input('ownerUserId', sql.UniqueIdentifier, user.userId)
           .query(`
             SELECT v.LabValueId AS labValueId, v.ReportId AS reportId,
-              v.OriginalParameterName AS parameterName, v.ValueNumeric AS valueNumeric,
+              COALESCE(p.CanonicalName, v.OriginalParameterName) AS parameterName,
+              v.OriginalParameterName AS originalParameterName, v.ParameterId AS parameterId, v.ValueNumeric AS valueNumeric,
               v.ValueText AS valueText, v.Unit AS unit, v.ReferenceRange AS referenceRange,
               v.ReferenceLow AS referenceLow, v.ReferenceHigh AS referenceHigh,
               v.IsAbnormal AS isAbnormal, r.SampleDate AS sampleDate,
@@ -237,6 +247,7 @@ app.http('listLabValues', {
             FROM dbo.LabValues v
             INNER JOIN dbo.LabReports r
               ON r.ReportId = v.ReportId AND r.TenantId = v.TenantId AND r.OwnerUserId = v.OwnerUserId
+            LEFT JOIN dbo.LabParameters p ON p.ParameterId = v.ParameterId
             WHERE v.TenantId = @tenantId AND v.OwnerUserId = @ownerUserId
               AND v.IsDeleted = 0 AND r.Status = N'Approved'
             ORDER BY r.SampleDate DESC, r.CreatedAt DESC, v.OriginalParameterName;
