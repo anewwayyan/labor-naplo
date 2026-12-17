@@ -591,6 +591,8 @@ approveValuesButton.addEventListener('click', async () => {
 
 let labFavoritesCache = null;
 let labFavoritesRequest = null;
+let labFavoritesAvailable = true;
+let labFavoritesWarningShown = false;
 
 function normalizeFavoriteKey(value) {
   return String(value || '').normalize('NFD')
@@ -663,21 +665,24 @@ function createLabValueCard(item, favoriteKeys) {
   flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
     item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
   meta.append(flag);
-  const favoriteButton = document.createElement('button');
-  favoriteButton.type = 'button';
-  favoriteButton.className = 'text-btn lab-favorite-toggle';
-  const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
-  const isFavorite = favoriteKeys.has(key);
-  favoriteButton.textContent = isFavorite ? '★ Kedvenc' : '☆ Kedvencekhez';
-  favoriteButton.setAttribute('aria-pressed', String(isFavorite));
-  favoriteButton.addEventListener('click', () => toggleLabFavorite(item, favoriteButton));
-  card.append(main, meta, favoriteButton);
+  card.append(main, meta);
+  if (labFavoritesAvailable) {
+    const favoriteButton = document.createElement('button');
+    favoriteButton.type = 'button';
+    favoriteButton.className = 'text-btn lab-favorite-toggle';
+    const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
+    const isFavorite = favoriteKeys.has(key);
+    favoriteButton.textContent = isFavorite ? '★ Kedvenc' : '☆ Kedvencekhez';
+    favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+    favoriteButton.addEventListener('click', () => toggleLabFavorite(item, favoriteButton));
+    card.append(favoriteButton);
+  }
   return card;
 }
 
 async function loadLabValues(force = false) {
   if (labValuesLoading) return;
-  if (!window.LABORNAPLO_AUTH?.listLabValues || !window.LABORNAPLO_AUTH?.listLabFavorites) {
+  if (!window.LABORNAPLO_AUTH?.listLabValues) {
     labValuesError.hidden = false;
     labValuesError.textContent = 'A laboreredmények szolgáltatás még nem érhető el.';
     return;
@@ -685,7 +690,21 @@ async function loadLabValues(force = false) {
   labValuesLoading = true;
   labValuesError.hidden = true;
   try {
-    const [items, favorites] = await Promise.all([getCachedLabValues(force), getLabFavorites(force)]);
+    const items = await getCachedLabValues(force);
+    let favorites = [];
+    labFavoritesAvailable = false;
+    if (window.LABORNAPLO_AUTH?.listLabFavorites) {
+      try {
+        favorites = await getLabFavorites(force);
+        labFavoritesAvailable = true;
+      } catch (favoriteError) {
+        labFavoritesCache = [];
+        if (!labFavoritesWarningShown) {
+          showToast('A kedvencek még nem érhetők el. Az adatbázis-migráció telepítése szükséges.');
+          labFavoritesWarningShown = true;
+        }
+      }
+    }
     const favoriteKeys = new Set(favorites.map(favorite => favorite.normalizedName));
     labValuesList.replaceChildren();
     const groups = new Map();
@@ -975,6 +994,8 @@ document.addEventListener('keydown', event => {
       labValuesRequest = null;
       labFavoritesCache = null;
       labFavoritesRequest = null;
+      labFavoritesAvailable = true;
+      labFavoritesWarningShown = false;
       latestLabValuesLoaded = false;
       profileLoaded = false;
       profileForm.reset();
