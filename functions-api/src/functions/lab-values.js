@@ -262,3 +262,106 @@ app.http('listLabValues', {
     }
   }
 });
+
+
+// Per-user favorites are stored independently from the OCR result rows.
+app.http('listLabFavorites', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const result = await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .query(`
+            SELECT NormalizedName AS normalizedName, DisplayName AS displayName
+            FROM dbo.LabParameterFavorites
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+            ORDER BY DisplayName;
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { items: result.recordset || [] } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorites query failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorites_unavailable', 'A kedvencek jelenleg nem érhetők el.');
+    }
+  }
+});
+
+app.http('saveLabFavorite', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const body = await request.json();
+      const displayName = String(body?.parameterName || '').trim();
+      const normalizedName = normalizeParameterName(displayName);
+      if (!displayName || displayName.length > 200 || !normalizedName || normalizedName.length > 150) {
+        return response(400, 'invalid_favorite', 'Érvényes vizsgálatnevet kell megadni.');
+      }
+      await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .input('normalizedName', sql.NVarChar(150), normalizedName)
+          .input('displayName', sql.NVarChar(200), displayName)
+          .query(`
+            UPDATE dbo.LabParameterFavorites
+            SET DisplayName = @displayName, UpdatedAt = SYSUTCDATETIME()
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+              AND NormalizedName = @normalizedName;
+
+            IF @@ROWCOUNT = 0
+              INSERT INTO dbo.LabParameterFavorites (TenantId, OwnerUserId, NormalizedName, DisplayName)
+              VALUES (@tenantId, @ownerUserId, @normalizedName, @displayName);
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { saved: true, normalizedName, displayName } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorite save failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorite_save_failed', 'A kedvenc mentése nem sikerült.');
+    }
+  }
+});
+
+app.http('deleteLabFavorite', {
+  methods: ['DELETE'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites/{parameterKey}',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const normalizedName = normalizeParameterName(decodeURIComponent(request.params.parameterKey || ''));
+      if (!normalizedName || normalizedName.length > 150) return response(400, 'invalid_favorite', 'Érvénytelen kedvenc azonosító.');
+      await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .input('normalizedName', sql.NVarChar(150), normalizedName)
+          .query(`
+            DELETE FROM dbo.LabParameterFavorites
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+              AND NormalizedName = @normalizedName;
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { deleted: true, normalizedName } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorite delete failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorite_delete_failed', 'A kedvenc eltávolítása nem sikerült.');
+    }
+  }
+});
