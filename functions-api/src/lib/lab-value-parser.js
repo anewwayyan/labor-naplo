@@ -62,8 +62,8 @@ function parseLabLine(line, pageNumber) {
     }
 
     if (!referenceRange) {
-      const openLower = tail.match(/(?:^|\s)(-?\\d{1,8}(?:[.,]\\d{1,6})?)\s*(?:-|–|—)\s*$/);
-      const openUpper = tail.match(/(?:^|\s)(?:-|–|—)\s*(-?\\d{1,8}(?:[.,]\\d{1,6})?)\s*$/);
+      const openLower = tail.match(/(?:^|\s)(-?\d{1,8}(?:[.,]\d{1,6})?)\s*(?:-|–|—)\s*$/);
+      const openUpper = tail.match(/(?:^|\s)(?:-|–|—)\s*(-?\d{1,8}(?:[.,]\d{1,6})?)\s*$/);
       if (openLower) {
         referenceLow = toNumber(openLower[1]);
         if (referenceLow !== null) {
