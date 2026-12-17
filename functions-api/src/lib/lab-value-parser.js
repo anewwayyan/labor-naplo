@@ -56,14 +56,14 @@ function parseLabLine(line, pageNumber) {
       if (low !== null && high !== null && low <= high) {
         referenceLow = low;
         referenceHigh = high;
-        referenceRange = rangeMatch[0].trim().replace(/\\s*(?:-|–|—|\\bto\\b)\\s*/i, '–');
+        referenceRange = rangeMatch[0].trim().replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–');
         tail = tail.replace(rangeMatch[0], ' ').trim();
       }
     }
 
     if (!referenceRange) {
-      const openLower = tail.match(/(?:^|\\s)(-?\\d{1,8}(?:[.,]\\d{1,6})?)\\s*(?:-|–|—)\\s*$/);
-      const openUpper = tail.match(/(?:^|\\s)(?:-|–|—)\\s*(-?\\d{1,8}(?:[.,]\\d{1,6})?)\\s*$/);
+      const openLower = tail.match(/(?:^|\s)(-?\\d{1,8}(?:[.,]\\d{1,6})?)\s*(?:-|–|—)\s*$/);
+      const openUpper = tail.match(/(?:^|\s)(?:-|–|—)\s*(-?\\d{1,8}(?:[.,]\\d{1,6})?)\s*$/);
       if (openLower) {
         referenceLow = toNumber(openLower[1]);
         if (referenceLow !== null) {
