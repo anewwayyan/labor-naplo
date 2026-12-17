@@ -18,13 +18,13 @@ These scripts target the Azure SQL database `labor-naplo-db` on
 4. Confirm the schema exists, then run `002_enable_row_level_security.sql`.
    This second migration creates the application role, grants the minimum
    table permissions and enables the RLS policy.
-5. Call the authenticated endpoint
+6. Call the authenticated endpoint
    `GET /api/db-check` with a valid LaborNapló API access token. A successful
    response confirms that the Function App connected using managed identity,
    set its read-only session context and queried only the reports visible to
    that user under RLS.
 
-6. Run `003_create_user_profiles.sql` after the existing schema and RLS migrations. It creates the per-user profile root and the health-background collections (`HealthConditions`, `MedicalEvents`, `Medications`, `Allergies`) with a dedicated RLS policy. This migration is also manual; review it before execution and do not put real health data into test records.
+7. Run `003_create_user_profiles.sql` after the existing schema and RLS migrations. It creates the per-user profile root and the health-background collections (`HealthConditions`, `MedicalEvents`, `Medications`, `Allergies`) with a dedicated RLS policy. This migration is also manual; review it before execution and do not put real health data into test records.
 
 ## Security notes
 
@@ -43,3 +43,20 @@ These scripts target the Azure SQL database `labor-naplo-db` on
 - The database migration scripts are not automatically executed by GitHub
   Actions. Run them manually as the database administrator in the documented
   order. Do not run the RLS migration before the initial schema exists.
+
+
+## Laboratory parameter catalog
+
+The source catalog is maintained in `database/catalog/lab-parameters-v1.json`.
+It currently contains an initial reviewed tranche; see
+`database/catalog/README.md` for normalization, alias and specimen-separation
+rules. Validate it with:
+
+```bash
+node database/catalog/validate-catalog.js
+```
+
+The catalog SQL scripts are version-controlled. They are not run automatically
+by GitHub Actions. Review the scripts and execute them manually as the Azure SQL
+database administrator in the order listed above. Do not execute them against
+production until the corresponding pull request has been reviewed and merged.
