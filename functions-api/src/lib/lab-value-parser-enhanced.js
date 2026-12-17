@@ -270,7 +270,19 @@ function extractTableCandidates(analyzeResult) {
         nameCell = get(columns.name);
         valueCell = get(columns.value);
         unitCell = columns.unit === undefined ? null : get(columns.unit);
-        referenceCell = columns.reference === undefined ? null : get(columns.reference);
+        if (columns.reference !== undefined) {
+          // Some lab reports place the reference interval in several adjacent
+          // OCR columns (for example: "4.50" | "-" | "11.00"). Reassemble
+          // only the cells between the unit and reference columns so codes and
+          // scores to the right are never mistaken for reference limits.
+          const referenceStart = columns.unit ?? columns.value;
+          const referenceParts = byColumn
+            .filter(cell => cell.columnIndex > referenceStart && cell.columnIndex <= columns.reference)
+            .map(cell => String(cell.content || '').replace(/:unselected:/gi, ' ').replace(/\\s+/g, ' ').trim())
+            .filter(Boolean);
+          const combinedReference = referenceParts.join(' ').replace(/\\s+/g, ' ').trim();
+          referenceCell = combinedReference ? { content: combinedReference } : get(columns.reference);
+        }
       } else {
         // Headerless tables: identify a result cell by its numeric leading
         // token, while excluding reference expressions such as "< 5.0".
