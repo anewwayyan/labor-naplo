@@ -46,13 +46,36 @@ function parseLabLine(line, pageNumber) {
       tail = tail.replace(limitMatch[0], ' ').trim();
     }
   } else {
+    // Check a complete interval before open-ended bounds. Otherwise a full
+    // interval such as "3,9 - 6,1" can be mistaken for the open upper form
+    // "- 6,1", leaving "3,9" attached to the unit.
     const rangeMatch = tail.match(RANGE_RE);
     if (rangeMatch) {
-      referenceLow = toNumber(rangeMatch[1]);
-      referenceHigh = toNumber(rangeMatch[2]);
-      if (referenceLow !== null && referenceHigh !== null && referenceLow <= referenceHigh) {
+      const low = toNumber(rangeMatch[1]);
+      const high = toNumber(rangeMatch[2]);
+      if (low !== null && high !== null && low <= high) {
+        referenceLow = low;
+        referenceHigh = high;
         referenceRange = rangeMatch[0].trim().replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–');
         tail = tail.replace(rangeMatch[0], ' ').trim();
+      }
+    }
+
+    if (!referenceRange) {
+      const openLower = tail.match(/(?:^|\s)(-?\d{1,8}(?:[.,]\d{1,6})?)\s*(?:-|–|—)\s*$/);
+      const openUpper = tail.match(/(?:^|\s)(?:-|–|—)\s*(-?\d{1,8}(?:[.,]\d{1,6})?)\s*$/);
+      if (openLower) {
+        referenceLow = toNumber(openLower[1]);
+        if (referenceLow !== null) {
+          referenceRange = openLower[1].replace(',', '.') + ' –';
+          tail = tail.replace(openLower[0], ' ').trim();
+        }
+      } else if (openUpper) {
+        referenceHigh = toNumber(openUpper[1]);
+        if (referenceHigh !== null) {
+          referenceRange = '– ' + openUpper[1].replace(',', '.');
+          tail = tail.replace(openUpper[0], ' ').trim();
+        }
       }
     }
   }
@@ -71,8 +94,9 @@ function parseLabLine(line, pageNumber) {
       : referenceLimit === '≤' ? parsedNumericValue > referenceHigh
       : referenceLimit === '>' ? parsedNumericValue <= referenceLow
       : parsedNumericValue < referenceLow;
-  } else if (parsedNumericValue !== null && referenceLow !== null && referenceHigh !== null) {
-    isAbnormal = parsedNumericValue < referenceLow || parsedNumericValue > referenceHigh;
+  } else if (parsedNumericValue !== null && (referenceLow !== null || referenceHigh !== null)) {
+    isAbnormal = (referenceLow !== null && parsedNumericValue < referenceLow) ||
+      (referenceHigh !== null && parsedNumericValue > referenceHigh);
   } else if (/(?:^|\s)(?:H|HIGH|magas|emelkedett)(?=\s|$)/i.test(text)) {
     isAbnormal = true;
   } else if (/(?:^|\s)(?:L|LOW|alacsony|csökkent)(?=\s|$)/i.test(text)) {

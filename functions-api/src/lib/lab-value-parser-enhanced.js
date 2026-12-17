@@ -7,6 +7,52 @@ const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
+
+const HUNGARIAN_MONTHS = {
+  januar: 1, februar: 2, marcius: 3, aprilis: 4, majus: 5, junius: 6,
+  julius: 7, augusztus: 8, szeptember: 9, oktober: 10, november: 11, december: 12
+};
+
+function validIsoDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return [String(year).padStart(4, '0'), String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+}
+
+function parseSampleDateText(value) {
+  const text = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('hu-HU');
+  let match = text.match(/\b(20\d{2})[.\/\- ]+([01]?\d)[.\/\- ]+([0-3]?\d)\.?\b/);
+  if (match) return validIsoDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  match = text.match(/\b([0-3]?\d)[.\/\- ]+([01]?\d)[.\/\- ]+(20\d{2})\.?\b/);
+  if (match) return validIsoDate(Number(match[3]), Number(match[2]), Number(match[1]));
+  match = text.match(/\b(20\d{2})\.?\s+([a-z]+)\s+([0-3]?\d)\.?/);
+  if (match && HUNGARIAN_MONTHS[match[2]]) {
+    return validIsoDate(Number(match[1]), HUNGARIAN_MONTHS[match[2]], Number(match[3]));
+  }
+  return null;
+}
+
+function extractSampleDate(analyzeResult) {
+  const lines = [];
+  for (const page of (Array.isArray(analyzeResult?.pages) ? analyzeResult.pages : [])) {
+    for (const line of (Array.isArray(page.lines) ? page.lines : [])) lines.push(String(line?.content || '').trim());
+  }
+  const labels = /\b(?:mintav[eé]tel(?:i)?(?:\s+d[aá]tum[aá])?|minta\s+lev[eé]tele|v[eé]rv[eé]tel(?:i)?(?:\s+d[aá]tum[aá])?)\b/i;
+  for (let index = 0; index < lines.length; index++) {
+    if (!labels.test(lines[index])) continue;
+    const sameLine = parseSampleDateText(lines[index]);
+    if (sameLine) return sameLine;
+    for (let offset = 1; offset <= 2 && index + offset < lines.length; offset++) {
+      const next = lines[index + offset];
+      if (!next) continue;
+      const date = parseSampleDateText(next);
+      if (date) return date;
+      if (/^[\p{L}][^0-9]{0,40}$/u.test(next)) break;
+    }
+  }
+  return null;
+}
 function normalizeParameterName(value) {
   return String(value || '').replace(/^\s*[-–—•]\s*/, '').replace(/\s+/g, ' ').trim();
 }
@@ -39,6 +85,16 @@ function parseReference(value) {
       referenceHigh: limit[1] === '<' || limit[1] === '≤' ? n : null
     };
   }
+  const openLower = text.match(new RegExp('^(' + NUMBER + ')\\s*(?:-|–|—)\\s*$'));
+  if (openLower) {
+    const low = numberOf(openLower[1]);
+    return low === null ? null : { referenceRange: openLower[1].replace(',', '.') + ' –', referenceLow: low, referenceHigh: null };
+  }
+  const openUpper = text.match(new RegExp('^(?:-|–|—)\\s*(' + NUMBER + ')$'));
+  if (openUpper) {
+    const high = numberOf(openUpper[1]);
+    return high === null ? null : { referenceRange: '– ' + openUpper[1].replace(',', '.'), referenceLow: null, referenceHigh: high };
+  }
   const range = text.match(new RegExp('(' + NUMBER + ')\\s*(?:-|–|—|\\bto\\b)\\s*(' + NUMBER + ')', 'i'));
   if (range) {
     const low = numberOf(range[1]);
@@ -52,7 +108,7 @@ function parseReference(value) {
 function isOutsideReference(value, reference) {
   if (value === null || value === undefined) return null;
   const text = String(reference.referenceRange || '').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const limits = [
       { operator: compound[1], value: numberOf(compound[2]) },
@@ -73,8 +129,9 @@ function isOutsideReference(value, reference) {
       : single[1] === '<' ? value >= limit
       : value > limit;
   }
-  if (reference.referenceLow !== null && reference.referenceHigh !== null) {
-    return value < reference.referenceLow || value > reference.referenceHigh;
+  if (reference.referenceLow !== null || reference.referenceHigh !== null) {
+    return (reference.referenceLow !== null && value < reference.referenceLow) ||
+      (reference.referenceHigh !== null && value > reference.referenceHigh);
   }
   return null;
 }
@@ -397,4 +454,4 @@ function extractLabCandidates(analyzeResult) {
   }).slice(0, 500);
 }
 
-module.exports = { extractLabCandidates, parseReference };
+module.exports = { extractLabCandidates, parseReference, extractSampleDate, parseSampleDateText };
