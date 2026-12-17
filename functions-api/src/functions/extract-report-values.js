@@ -214,11 +214,10 @@ app.http('extractReportValues', {
         return {
           status: 200,
           headers: {
-            'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'private, no-store',
             'X-Content-Type-Options': 'nosniff'
           },
-          body: JSON.stringify({
+          jsonBody: {
             diagnostic: true,
             pages: pages.map(page => ({
               pageNumber: page.pageNumber,
@@ -245,7 +244,7 @@ app.http('extractReportValues', {
                 boundingRegions: cell.boundingRegions || []
               }))
             }))
-          })
+          }
         };
       }
 
