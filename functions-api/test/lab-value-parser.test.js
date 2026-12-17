@@ -148,3 +148,13 @@ test('does not attach a standalone reference line across page boundaries', () =>
   assert.equal(items.length, 1);
   assert.equal(items[0].referenceRange, null);
 });
+
+
+test('extracts an open-ended lower reference bound from an inline result row', () => {
+  const { parseLabLine } = require('../src/lib/lab-value-parser');
+  const item = parseLabLine('HDL-koleszterin 1,04 mmol/L 1,03 -', 1);
+  assert.equal(item.referenceRange, '1.03 –');
+  assert.equal(item.referenceLow, 1.03);
+  assert.equal(item.referenceHigh, null);
+  assert.equal(item.isAbnormal, false);
+});
