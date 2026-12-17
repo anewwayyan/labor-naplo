@@ -208,11 +208,11 @@ function renderReports(reports) {
       const processButton = document.createElement('button');
       processButton.type = 'button';
       processButton.className = 'report-preview-btn';
-      processButton.textContent = report.status === 'Review' && report.sampleDate
+      processButton.textContent = report.status === 'Review'
         ? 'Ellenőrzés'
         : report.sampleDate ? 'Feldolgozás' : 'Mintavételi dátum felismerése';
       processButton.addEventListener('click', () => {
-        if (report.status === 'Review' && report.sampleDate) openReportReview(report);
+        if (report.status === 'Review') openReportReview(report);
         else startReportExtraction(report, processButton);
       });
       actions.append(status, processButton, previewButton, deleteButton);
@@ -514,6 +514,18 @@ function parseReferenceRange(value) {
       ? { low: null, high: number, operator: limit[1] }
       : { low: number, high: null, operator: limit[1] };
   }
+  const openLower = text.match(/^(-?\d+(?:[.,]\d+)?)\s*(?:-|–|—)$/);
+  if (openLower) {
+    const low = Number(openLower[1].replace(',', '.'));
+    return Number.isFinite(low) ? { low, high: null, operator: null }
+      : { low: null, high: null, operator: null };
+  }
+  const openUpper = text.match(/^(?:-|–|—)\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (openUpper) {
+    const high = Number(openUpper[1].replace(',', '.'));
+    return Number.isFinite(high) ? { low: null, high, operator: null }
+      : { low: null, high: null, operator: null };
+  }
   const match = text.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|–|—|\bto\b)\s*(-?\d+(?:[.,]\d+)?)/i);
   if (!match) return { low: null, high: null, operator: null };
   const low = Number(match[1].replace(',', '.'));
@@ -523,12 +535,14 @@ function parseReferenceRange(value) {
 }
 
 function isOutsideReference(value, range) {
-  if (value === null || range.operator === null && range.low === null && range.high === null) return null;
+  if (value === null || (range.operator === null && range.low === null && range.high === null)) return null;
   if (range.operator === '<') return value >= range.high;
   if (range.operator === '≤') return value > range.high;
   if (range.operator === '>') return value <= range.low;
   if (range.operator === '≥') return value < range.low;
-  return value < range.low || value > range.high;
+  if (range.low !== null && value < range.low) return true;
+  if (range.high !== null && value > range.high) return true;
+  return false;
 }
 
 cancelReviewButton.addEventListener('click', () => {
