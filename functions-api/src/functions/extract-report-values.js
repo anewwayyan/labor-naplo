@@ -244,7 +244,7 @@ app.http('extractReportValues', {
                 boundingRegions: cell.boundingRegions || []
               }))
             }))
-          })
+          }
         };
       }
 
