@@ -2,9 +2,27 @@
 Per-user laboratory parameter favorites.
 Favorites are isolated by tenant and authenticated owner.
 No existing LabValues or reports are modified.
+
+Prerequisites:
+- Run 001_create_schema.sql.
+- Run 002_enable_row_level_security.sql.
+- Run 003_create_user_profiles.sql.
 */
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
+
+IF DATABASE_PRINCIPAL_ID(N'labornaplo_app_role') IS NULL
+    THROW 51001, 'Run database/002_enable_row_level_security.sql before this migration.', 1;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.security_policies
+    WHERE name = N'LabOwnerIsolation'
+      AND schema_id = SCHEMA_ID(N'Security')
+      AND is_enabled = 1
+)
+    THROW 51002, 'The enabled Security.LabOwnerIsolation policy is required.', 1;
 
 IF OBJECT_ID(N'dbo.LabParameterFavorites', N'U') IS NULL
 BEGIN
@@ -24,15 +42,6 @@ BEGIN
     CREATE INDEX IX_LabParameterFavorites_Owner
         ON dbo.LabParameterFavorites (TenantId, OwnerUserId, DisplayName);
 END;
-
-COMMIT TRANSACTION;
-
-/* Extend the existing owner-isolation policy and grant only the operations
-   required by the authenticated favorites API. */
-BEGIN TRANSACTION;
-
-IF DATABASE_PRINCIPAL_ID(N'labornaplo_app_role') IS NULL
-    THROW 51001, 'Run database/002_enable_row_level_security.sql before this migration.', 1;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.LabParameterFavorites TO [labornaplo_app_role];
 DENY UPDATE (TenantId, OwnerUserId) ON OBJECT::dbo.LabParameterFavorites TO [labornaplo_app_role];
