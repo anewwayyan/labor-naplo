@@ -613,7 +613,7 @@ async function loadLabValues(force = false) {
     );
     labValuesCount.textContent = orderedGroups.length + ' lelet · ' + items.length + ' érték';
     labValuesEmpty.hidden = items.length > 0;
-    for (const [reportId, group] of orderedGroups) {
+    for (const [, group] of orderedGroups) {
       const heading = document.createElement('div');
       heading.className = 'latest-lab-report-heading';
       const title = document.createElement('strong');
