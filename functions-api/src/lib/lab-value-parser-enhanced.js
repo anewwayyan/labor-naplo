@@ -278,9 +278,9 @@ function extractTableCandidates(analyzeResult) {
           const referenceStart = columns.unit ?? columns.value;
           const referenceParts = byColumn
             .filter(cell => cell.columnIndex > referenceStart && cell.columnIndex <= columns.reference)
-            .map(cell => String(cell.content || '').replace(/:unselected:/gi, ' ').replace(/\\s+/g, ' ').trim())
+            .map(cell => String(cell.content || '').replace(/:unselected:/gi, ' ').replace(/\s+/g, ' ').trim())
             .filter(Boolean);
-          const combinedReference = referenceParts.join(' ').replace(/\\s+/g, ' ').trim();
+          const combinedReference = referenceParts.join(' ').replace(/\s+/g, ' ').trim();
           referenceCell = combinedReference ? { content: combinedReference } : get(columns.reference);
         }
       } else {
