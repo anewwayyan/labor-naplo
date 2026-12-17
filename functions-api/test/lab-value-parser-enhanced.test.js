@@ -273,6 +273,43 @@ test('extracts one-sided open reference intervals without inventing a missing bo
   assert.equal(result[1].isAbnormal, true);
 });
 
+test('reassembles reference intervals split across adjacent OCR table cells', () => {
+  const cell = (rowIndex, columnIndex, content) => ({
+    rowIndex, columnIndex, content,
+    boundingRegions: [{ pageNumber: 1 }]
+  });
+  const cells = [
+    cell(0, 0, 'Vizsgálat'), cell(0, 1, 'Mért érték'), cell(0, 2, 'Egység'),
+    cell(0, 5, 'Referencia-tartomány'), cell(0, 6, 'Kód'), cell(0, 7, 'Pont'),
+    cell(1, 0, '- Fehérvérsejt szám'), cell(1, 1, '8.90'), cell(1, 2, 'G/L'),
+    cell(1, 3, '4.50'), cell(1, 4, '-\n:unselected:'), cell(1, 5, '11.00'),
+    cell(1, 6, '28014'), cell(1, 7, '150'),
+    cell(2, 0, '- Lymphocyta %'), cell(2, 1, '44.80'), cell(2, 2, '%'),
+    cell(2, 3, '20.00'), cell(2, 4, '-\n:unselected:'), cell(2, 5, '40.00'),
+    cell(3, 0, '- Hemoglobin'), cell(3, 1, '166.0'), cell(3, 2, 'g/L'),
+    cell(3, 3, '130.0'), cell(3, 4, '-'), cell(3, 5, '165.0'),
+    cell(4, 0, 'GPT (ALAT)'), cell(4, 1, '77'), cell(4, 2, 'U/L'),
+    cell(4, 3, '5'), cell(4, 4, '-'), cell(4, 5, '45')
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ rowCount: 5, columnCount: 8, boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.deepEqual(result.map(item => item.referenceRange), ['4.50–11.00', '20.00–40.00', '130.0–165.0', '5–45']);
+  assert.deepEqual(result.map(item => item.referenceLow), [4.5, 20, 130, 5]);
+  assert.deepEqual(result.map(item => item.referenceHigh), [11, 40, 165, 45]);
+  assert.deepEqual(result.map(item => item.isAbnormal), [false, true, true, true]);
+});
+
+test('does not infer a sample date from an identifier or report issue footer', () => {
+  const { extractSampleDate } = require('../src/lib/lab-value-parser-enhanced');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: '20250108-137' },
+    { content: 'Budapest, 2025. 01. 08.' }
+  ] }] }), null);
+});
+
 test('extracts a sample date only when it is associated with a sample-collection label', () => {
   const { extractSampleDate } = require('../src/lib/lab-value-parser-enhanced');
   assert.equal(extractSampleDate({ pages: [{ lines: [
