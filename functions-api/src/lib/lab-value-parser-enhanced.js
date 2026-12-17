@@ -20,13 +20,13 @@ function validIsoDate(year, month, day) {
 }
 
 function parseSampleDateText(value) {
-  const text = String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('hu-HU');
-  let match = text.match(/\\b(20\\d{2})[.\\-/ ]+([01]?\\d)[.\\-/ ]+([0-3]?\\d)\\.?\\b/);
+  const text = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('hu-HU');
+  let match = text.match(/\b(20\d{2})[.\/\- ]+([01]?\d)[.\/\- ]+([0-3]?\d)\.?\b/);
   if (match) return validIsoDate(Number(match[1]), Number(match[2]), Number(match[3]));
-  match = text.match(/\\b([0-3]?\\d)[.\\-/ ]+([01]?\\d)[.\\-/ ]+(20\\d{2})\\.?\\b/);
+  match = text.match(/\b([0-3]?\d)[.\/\- ]+([01]?\d)[.\/\- ]+(20\d{2})\.?\b/);
   if (match) return validIsoDate(Number(match[3]), Number(match[2]), Number(match[1]));
-  match = text.match(/\\b(20\\d{2})\\.?\\s+([a-z]+)\\s+([0-3]?\\d)\\.?/);
+  match = text.match(/\b(20\d{2})\.?\s+([a-z]+)\s+([0-3]?\d)\.?/);
   if (match && HUNGARIAN_MONTHS[match[2]]) {
     return validIsoDate(Number(match[1]), HUNGARIAN_MONTHS[match[2]], Number(match[3]));
   }
@@ -38,7 +38,7 @@ function extractSampleDate(analyzeResult) {
   for (const page of (Array.isArray(analyzeResult?.pages) ? analyzeResult.pages : [])) {
     for (const line of (Array.isArray(page.lines) ? page.lines : [])) lines.push(String(line?.content || '').trim());
   }
-  const labels = /\\b(?:mintav[eé]tel(?:i)?(?:\\s+d[aá]tum[aá])?|minta\\s+lev[eé]tele|v[eé]rv[eé]tel(?:i)?(?:\\s+d[aá]tum[aá])?)\\b/i;
+  const labels = /\b(?:mintav[eé]tel(?:i)?(?:\s+d[aá]tum[aá])?|minta\s+lev[eé]tele|v[eé]rv[eé]tel(?:i)?(?:\s+d[aá]tum[aá])?)\b/i;
   for (let index = 0; index < lines.length; index++) {
     if (!labels.test(lines[index])) continue;
     const sameLine = parseSampleDateText(lines[index]);
@@ -48,12 +48,11 @@ function extractSampleDate(analyzeResult) {
       if (!next) continue;
       const date = parseSampleDateText(next);
       if (date) return date;
-      if (/^[\\p{L}][^0-9]{0,40}$/u.test(next)) break;
+      if (/^[\p{L}][^0-9]{0,40}$/u.test(next)) break;
     }
   }
   return null;
 }
-
 function normalizeParameterName(value) {
   return String(value || '').replace(/^\s*[-–—•]\s*/, '').replace(/\s+/g, ' ').trim();
 }
@@ -103,13 +102,13 @@ function parseReference(value) {
     if (low === null || high === null || low > high) return null;
     return { referenceRange: range[0].replace(/\\s*(?:-|–|—|\\bto\\b)\\s*/i, '–'), referenceLow: low, referenceHigh: high };
   }
-  return null;;
+  return null;
 }
 
 function isOutsideReference(value, reference) {
   if (value === null || value === undefined) return null;
   const text = String(reference.referenceRange || '').trim();
-  const compound = text.match(new RegExp('([<>≤≥])\s*(' + NUMBER + ')\s*(?:és|and)\s*([<>≤≥])\s*(' + NUMBER + ')', 'i'));
+  const compound = text.match(new RegExp('([<>≤≥])\\s*(' + NUMBER + ')\\s*(?:és|and)\\s*([<>≤≥])\\s*(' + NUMBER + ')', 'i'));
   if (compound) {
     const limits = [
       { operator: compound[1], value: numberOf(compound[2]) },
