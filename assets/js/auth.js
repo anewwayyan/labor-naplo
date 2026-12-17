@@ -548,7 +548,7 @@ console.log('Leletke token fejléc:', {
           if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) {
             throw new Error('Érvénytelen leletazonosító.');
           }
-          return callLabApi('/api/reports/' + encodeURIComponent(reportId) + '/extract?debug=1', {
+          return callLabApi('/api/reports/' + encodeURIComponent(reportId) + '/extract', {
             method: 'POST'
           });
         },
