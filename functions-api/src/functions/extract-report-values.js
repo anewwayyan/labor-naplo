@@ -12,7 +12,7 @@ const {
   withUserDatabaseContext,
   DatabaseConfigurationError
 } = require('../lib/database');
-const { extractLabCandidates } = require('../lib/lab-value-parser-enhanced');
+const { extractLabCandidates, extractSampleDate } = require('../lib/lab-value-parser-enhanced');
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -136,8 +136,47 @@ app.http('extractReportValues', {
           `)
       );
       if (existing.recordset?.length) {
+        const metadata = await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+          new sql.Request(transaction)
+            .input('reportId', sql.UniqueIdentifier, reportId)
+            .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+            .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+            .query(`
+              SELECT SampleDate AS sampleDate, BlobName AS blobName
+              FROM dbo.LabReports
+              WHERE ReportId = @reportId AND TenantId = @tenantId AND OwnerUserId = @ownerUserId
+                AND Status <> N'DeletePending';
+            `)
+        );
+        let sampleDate = metadata.recordset?.[0]?.sampleDate || null;
+        let metadataUpdated = false;
+        if (!sampleDate && metadata.recordset?.[0]?.blobName) {
+          const container = getStorageContainer();
+          const pdf = await container.getBlockBlobClient(metadata.recordset[0].blobName).downloadToBuffer();
+          if (pdf.length >= 5 && pdf.subarray(0, 5).toString('ascii') === '%PDF-') {
+            const analyzeResult = await analyzeWithDocumentIntelligence(pdf);
+            const detectedDate = extractSampleDate(analyzeResult);
+            if (detectedDate) {
+              await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+                new sql.Request(transaction)
+                  .input('reportId', sql.UniqueIdentifier, reportId)
+                  .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+                  .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+                  .input('sampleDate', sql.Date, detectedDate)
+                  .query(`
+                    UPDATE dbo.LabReports
+                    SET SampleDate = @sampleDate, UpdatedAt = SYSUTCDATETIME()
+                    WHERE ReportId = @reportId AND TenantId = @tenantId AND OwnerUserId = @ownerUserId
+                      AND SampleDate IS NULL AND Status <> N'DeletePending';
+                  `)
+              );
+              sampleDate = detectedDate;
+              metadataUpdated = true;
+            }
+          }
+        }
         return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
-          jsonBody: { extracted: true, alreadyProcessed: true, items: existing.recordset } };
+          jsonBody: { extracted: true, alreadyProcessed: true, metadataUpdated, sampleDate, items: existing.recordset } };
       }
 
       const reportResult = await withUserDatabaseContext(user, async ({ sql, transaction }) =>
@@ -207,6 +246,7 @@ app.http('extractReportValues', {
       }
 
       const candidates = extractLabCandidates(analyzeResult);
+      const sampleDate = extractSampleDate(analyzeResult);
       if (!candidates.length) {
         return response(422, 'no_lab_values_found', 'A leletből nem sikerült biztosan felismerhető laborértéket kinyerni. Ellenőrizd a PDF-et, vagy próbálj jobb minőségű dokumentumot.');
       }
@@ -243,16 +283,20 @@ app.http('extractReportValues', {
           .input('reportId', sql.UniqueIdentifier, reportId)
           .input('tenantId', sql.UniqueIdentifier, user.tenantId)
           .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .input('sampleDate', sql.Date, sampleDate)
           .query(`
-            UPDATE dbo.LabReports SET Status = N'Review', UpdatedAt = SYSUTCDATETIME()
+            UPDATE dbo.LabReports
+            SET Status = CASE WHEN Status = N'Draft' THEN N'Review' ELSE Status END,
+                SampleDate = COALESCE(SampleDate, @sampleDate),
+                UpdatedAt = SYSUTCDATETIME()
             WHERE ReportId = @reportId AND TenantId = @tenantId AND OwnerUserId = @ownerUserId
-              AND Status = N'Draft';
+              AND Status <> N'DeletePending';
           `);
         return rows;
       });
 
       return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
-        jsonBody: { extracted: true, alreadyProcessed: false, pagesProcessed: Math.min(2, analyzeResult.pages?.length || 0), items: inserted } };
+        jsonBody: { extracted: true, alreadyProcessed: false, metadataUpdated: Boolean(sampleDate), sampleDate, pagesProcessed: Math.min(2, analyzeResult.pages?.length || 0), items: inserted } };
     } catch (error) {
       if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') {
         return { status: 401, headers: { 'Cache-Control': 'private, no-store', 'WWW-Authenticate': 'Bearer' },
