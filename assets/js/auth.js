@@ -576,6 +576,27 @@ console.log('Leletke token fejléc:', {
           const result = await callLabApi('/api/lab-values', { method: 'GET' });
           if (!Array.isArray(result.items)) throw new Error('A szerver nem érvényes laboreredmény-listát adott.');
           return result.items;
+        },
+        async listLabFavorites() {
+          const result = await callLabApi('/api/lab-favorites', { method: 'GET' });
+          if (!Array.isArray(result.items)) throw new Error('A szerver nem érvényes kedvenclistát adott.');
+          return result.items;
+        },
+        async saveLabFavorite(parameterName) {
+          if (typeof parameterName !== 'string' || !parameterName.trim() || parameterName.length > 200) {
+            throw new Error('Érvénytelen vizsgálatnév.');
+          }
+          return callLabApi('/api/lab-favorites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parameterName })
+          });
+        },
+        async deleteLabFavorite(normalizedName) {
+          if (typeof normalizedName !== 'string' || !normalizedName.trim() || normalizedName.length > 150) {
+            throw new Error('Érvénytelen kedvencazonosító.');
+          }
+          return callLabApi('/api/lab-favorites/' + encodeURIComponent(normalizedName), { method: 'DELETE' });
         }
       });
 

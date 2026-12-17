@@ -847,3 +847,8 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
 @media (max-width: 700px) {
   .latest-lab-report-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
+
+.lab-report-values { display: grid; gap: 10px; margin-bottom: 18px; }
+.lab-favorite-toggle, .lab-report-expand { justify-self: start; margin-top: 8px; font-size: 12px; font-weight: 700; }
+.lab-favorite-toggle[aria-pressed="true"] { color: var(--primary-dark); }
+.lab-report-expand { padding: 6px 0; }
