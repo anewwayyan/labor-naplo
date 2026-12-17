@@ -100,7 +100,7 @@ function parseReference(value) {
     const low = numberOf(range[1]);
     const high = numberOf(range[2]);
     if (low === null || high === null || low > high) return null;
-    return { referenceRange: range[0].replace(/\\s*(?:-|–|—|\\bto\\b)\\s*/i, '–'), referenceLow: low, referenceHigh: high };
+    return { referenceRange: range[0].replace(/\s*(?:-|–|—|\bto\b)\s*/i, '–'), referenceLow: low, referenceHigh: high };
   }
   return null;
 }
