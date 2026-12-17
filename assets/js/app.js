@@ -973,6 +973,8 @@ document.addEventListener('keydown', event => {
     window.addEventListener('labor-naplo-signed-out', () => {
       labValuesCache = null;
       labValuesRequest = null;
+      labFavoritesCache = null;
+      labFavoritesRequest = null;
       latestLabValuesLoaded = false;
       profileLoaded = false;
       profileForm.reset();
