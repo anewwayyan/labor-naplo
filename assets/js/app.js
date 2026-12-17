@@ -589,9 +589,95 @@ approveValuesButton.addEventListener('click', async () => {
   }
 });
 
+let labFavoritesCache = null;
+let labFavoritesRequest = null;
+
+function normalizeFavoriteKey(value) {
+  return String(value || '').normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function getLabFavorites(force = false) {
+  if (labFavoritesRequest) return labFavoritesRequest;
+  if (!force && Array.isArray(labFavoritesCache)) return labFavoritesCache;
+  labFavoritesRequest = window.LABORNAPLO_AUTH.listLabFavorites();
+  try {
+    labFavoritesCache = await labFavoritesRequest;
+    return labFavoritesCache;
+  } finally {
+    labFavoritesRequest = null;
+  }
+}
+
+async function toggleLabFavorite(item, button) {
+  if (!window.LABORNAPLO_AUTH?.saveLabFavorite || !window.LABORNAPLO_AUTH?.deleteLabFavorite) {
+    showToast('A kedvencek szolgáltatás még nem érhető el.');
+    return;
+  }
+  const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
+  const existing = (labFavoritesCache || []).find(favorite => favorite.normalizedName === key);
+  button.disabled = true;
+  try {
+    if (existing) {
+      await window.LABORNAPLO_AUTH.deleteLabFavorite(key);
+      labFavoritesCache = labFavoritesCache.filter(favorite => favorite.normalizedName !== key);
+      showToast('Eltávolítva a kedvencek közül.');
+    } else {
+      const displayName = item.parameterName || item.originalParameterName || 'Laborvizsgálat';
+      await window.LABORNAPLO_AUTH.saveLabFavorite(displayName);
+      labFavoritesCache = [...(labFavoritesCache || []), { normalizedName: key, displayName }];
+      showToast('Hozzáadva a kedvencekhez.');
+    }
+    await loadLabValues(true);
+    latestLabValuesLoaded = false;
+    await loadLatestLabValues(true);
+  } catch (error) {
+    showToast(error?.message || 'A kedvenc módosítása nem sikerült.');
+    button.disabled = false;
+  }
+}
+
+function createLabValueCard(item, favoriteKeys) {
+  const card = document.createElement('article');
+  card.className = 'card lab-value-card';
+  const main = document.createElement('div');
+  main.className = 'lab-value-main';
+  const name = document.createElement('div');
+  name.className = 'lab-value-name';
+  name.textContent = item.parameterName || 'Laborvizsgálat';
+  const result = document.createElement('strong');
+  result.className = 'lab-value-result';
+  result.textContent = String(item.valueNumeric ?? item.valueText ?? '—') + (item.unit ? ' ' + item.unit : '');
+  main.append(name, result);
+  const meta = document.createElement('div');
+  meta.className = 'lab-value-meta';
+  if (item.referenceRange) {
+    const reference = document.createElement('span');
+    reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
+    meta.append(reference);
+  }
+  const flag = document.createElement('span');
+  flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
+  flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
+    item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
+  meta.append(flag);
+  const favoriteButton = document.createElement('button');
+  favoriteButton.type = 'button';
+  favoriteButton.className = 'text-btn lab-favorite-toggle';
+  const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
+  const isFavorite = favoriteKeys.has(key);
+  favoriteButton.textContent = isFavorite ? '★ Kedvenc' : '☆ Kedvencekhez';
+  favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+  favoriteButton.addEventListener('click', () => toggleLabFavorite(item, favoriteButton));
+  card.append(main, meta, favoriteButton);
+  return card;
+}
+
 async function loadLabValues(force = false) {
   if (labValuesLoading) return;
-  if (!window.LABORNAPLO_AUTH?.listLabValues) {
+  if (!window.LABORNAPLO_AUTH?.listLabValues || !window.LABORNAPLO_AUTH?.listLabFavorites) {
     labValuesError.hidden = false;
     labValuesError.textContent = 'A laboreredmények szolgáltatás még nem érhető el.';
     return;
@@ -599,7 +685,8 @@ async function loadLabValues(force = false) {
   labValuesLoading = true;
   labValuesError.hidden = true;
   try {
-    const items = await getCachedLabValues(force);
+    const [items, favorites] = await Promise.all([getCachedLabValues(force), getLabFavorites(force)]);
+    const favoriteKeys = new Set(favorites.map(favorite => favorite.normalizedName));
     labValuesList.replaceChildren();
     const groups = new Map();
     for (const item of items) {
@@ -611,7 +698,7 @@ async function loadLabValues(force = false) {
     const orderedGroups = [...groups.entries()].sort((a, b) =>
       String(b[1].sampleDate || '').localeCompare(String(a[1].sampleDate || ''))
     );
-    labValuesCount.textContent = orderedGroups.length + ' lelet · ' + items.length + ' érték';
+    labValuesCount.textContent = orderedGroups.length + ' lelet · ' + items.length + ' érték · ' + favorites.length + ' kedvenc';
     labValuesEmpty.hidden = items.length > 0;
     for (const [, group] of orderedGroups) {
       const heading = document.createElement('div');
@@ -622,36 +709,43 @@ async function loadLabValues(force = false) {
       date.textContent = 'Mintavétel: ' + formatDate(group.sampleDate);
       heading.append(title, date);
       labValuesList.append(heading);
-      for (const item of group.items) {
-      const card = document.createElement('article');
-      card.className = 'card lab-value-card';
-      const main = document.createElement('div');
-      main.className = 'lab-value-main';
-      const name = document.createElement('div');
-      name.className = 'lab-value-name';
-      name.textContent = item.parameterName || 'Laborvizsgálat';
-      const result = document.createElement('strong');
-      result.className = 'lab-value-result';
-      result.textContent = String(item.valueNumeric ?? item.valueText ?? '—') + (item.unit ? ' ' + item.unit : '');
-      main.append(name, result);
-      const meta = document.createElement('div');
-      meta.className = 'lab-value-meta';
-      const lab = document.createElement('span');
-      lab.textContent = item.labName || item.originalFileName || 'Laborlelet';
-      meta.append(lab);
-      if (item.referenceRange) {
-        const reference = document.createElement('span');
-        reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
-        meta.append(reference);
+
+      const matchingFavorites = group.items.filter(item =>
+        favoriteKeys.has(normalizeFavoriteKey(item.parameterName || item.originalParameterName))
+      );
+      const previewItems = favorites.length ? matchingFavorites : group.items;
+      const hiddenItems = favorites.length ? group.items.filter(item => !matchingFavorites.includes(item)) : [];
+      const list = document.createElement('div');
+      list.className = 'lab-report-values';
+      previewItems.forEach(item => list.append(createLabValueCard(item, favoriteKeys)));
+      if (favorites.length && !matchingFavorites.length) {
+        const emptyFavorite = document.createElement('p');
+        emptyFavorite.className = 'small-muted';
+        emptyFavorite.textContent = 'Ebben a leletben nincs megjelölt kedvenc vizsgálat.';
+        list.append(emptyFavorite);
       }
-      const flag = document.createElement('span');
-      flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-      flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-        item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-      meta.append(flag);
-      card.append(main, meta);
-      labValuesList.append(card);
+      if (hiddenItems.length) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'text-btn lab-report-expand';
+        more.textContent = 'Teljes lelet kibontása (' + hiddenItems.length + ' további érték)';
+        let expanded = false;
+        more.addEventListener('click', () => {
+          expanded = !expanded;
+          if (expanded) {
+            hiddenItems.forEach(item => list.append(createLabValueCard(item, favoriteKeys)));
+            more.textContent = 'Lelet összecsukása';
+          } else {
+            [...list.querySelectorAll('.lab-value-card')].forEach(card => {
+              const cardName = card.querySelector('.lab-value-name')?.textContent || '';
+              if (hiddenItems.some(item => (item.parameterName || 'Laborvizsgálat') === cardName)) card.remove();
+            });
+            more.textContent = 'Teljes lelet kibontása (' + hiddenItems.length + ' további érték)';
+          }
+        });
+        list.append(more);
       }
+      labValuesList.append(list);
     }
   } catch (error) {
     labValuesError.textContent = error?.message || 'A laboreredmények betöltése nem sikerült.';
@@ -660,7 +754,6 @@ async function loadLabValues(force = false) {
     labValuesLoading = false;
   }
 }
-
 
 const latestLabValuesList = document.getElementById('latestLabValuesList');
 const latestLabValuesEmpty = document.getElementById('latestLabValuesEmpty');
