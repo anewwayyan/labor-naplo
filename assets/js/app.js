@@ -208,9 +208,11 @@ function renderReports(reports) {
       const processButton = document.createElement('button');
       processButton.type = 'button';
       processButton.className = 'report-preview-btn';
-      processButton.textContent = report.status === 'Review' ? 'Ellenőrzés' : 'Feldolgozás';
+      processButton.textContent = report.status === 'Review' && report.sampleDate
+        ? 'Ellenőrzés'
+        : report.sampleDate ? 'Feldolgozás' : 'Mintavételi dátum felismerése';
       processButton.addEventListener('click', () => {
-        if (report.status === 'Review') openReportReview(report);
+        if (report.status === 'Review' && report.sampleDate) openReportReview(report);
         else startReportExtraction(report, processButton);
       });
       actions.append(status, processButton, previewButton, deleteButton);
@@ -475,6 +477,8 @@ async function startReportExtraction(report, button) {
         ? 'A mintavételi dátum felismerése sikerült.'
         : 'A dátumot nem sikerült biztosan felismerni. A lelet adatai nem változtak.');
       reportsLoaded = false;
+      labValuesCache = null;
+      latestLabValuesLoaded = false;
       await loadReports(true);
       return;
     }
