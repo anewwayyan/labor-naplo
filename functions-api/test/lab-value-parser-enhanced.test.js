@@ -243,3 +243,47 @@ test('prefers the structured eGFR table result over its duplicate OCR text line'
   assert.equal(result[0].unit, 'mL/min');
   assert.equal(result[0].referenceRange, '90');
 });
+
+
+test('extracts one-sided open reference intervals without inventing a missing bound', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'Eredmény' },
+    { rowIndex: 0, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 0, columnIndex: 3, content: 'Referencia' },
+    { rowIndex: 1, columnIndex: 0, content: 'HDL-koleszterin' },
+    { rowIndex: 1, columnIndex: 1, content: '1,04' },
+    { rowIndex: 1, columnIndex: 2, content: 'mmol/L' },
+    { rowIndex: 1, columnIndex: 3, content: '1,03 -' },
+    { rowIndex: 2, columnIndex: 0, content: 'eGFR' },
+    { rowIndex: 2, columnIndex: 1, content: '78' },
+    { rowIndex: 2, columnIndex: 2, content: 'mL/min' },
+    { rowIndex: 2, columnIndex: 3, content: '90 -' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 2);
+  assert.equal(result[0].referenceLow, 1.03);
+  assert.equal(result[0].referenceHigh, null);
+  assert.equal(result[0].isAbnormal, false);
+  assert.equal(result[1].referenceLow, 90);
+  assert.equal(result[1].referenceHigh, null);
+  assert.equal(result[1].isAbnormal, true);
+});
+
+test('extracts a sample date only when it is associated with a sample-collection label', () => {
+  const { extractSampleDate } = require('../src/lib/lab-value-parser-enhanced');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Lelet kiállításának dátuma: 2026. december 11.' },
+    { content: 'Mintavétel: 2026. december 10.' }
+  ] }] }), '2026-12-10');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Mintavétel dátuma' },
+    { content: '2026. 12. 17. 08:42' }
+  ] }] }), '2026-12-17');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Lelet dátuma: 2026.12.10.' }
+  ] }] }), null);
+});
