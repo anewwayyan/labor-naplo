@@ -26,3 +26,38 @@ BEGIN
 END;
 
 COMMIT TRANSACTION;
+
+/* Extend the existing owner-isolation policy and grant only the operations
+   required by the authenticated favorites API. */
+BEGIN TRANSACTION;
+
+IF DATABASE_PRINCIPAL_ID(N'labornaplo_app_role') IS NULL
+    THROW 51001, 'Run database/002_enable_row_level_security.sql before this migration.', 1;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.LabParameterFavorites TO [labornaplo_app_role];
+DENY UPDATE (TenantId, OwnerUserId) ON OBJECT::dbo.LabParameterFavorites TO [labornaplo_app_role];
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.security_predicates sp
+    INNER JOIN sys.security_policies p ON p.object_id = sp.object_id
+    WHERE p.name = N'LabOwnerIsolation'
+      AND p.schema_id = SCHEMA_ID(N'Security')
+      AND sp.target_object_id = OBJECT_ID(N'dbo.LabParameterFavorites')
+)
+BEGIN
+    ALTER SECURITY POLICY [Security].[LabOwnerIsolation]
+        ADD FILTER PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+            ON [dbo].[LabParameterFavorites],
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+            ON [dbo].[LabParameterFavorites] AFTER INSERT,
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+            ON [dbo].[LabParameterFavorites] BEFORE UPDATE,
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+            ON [dbo].[LabParameterFavorites] AFTER UPDATE,
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+            ON [dbo].[LabParameterFavorites] BEFORE DELETE;
+END;
+
+COMMIT TRANSACTION;
