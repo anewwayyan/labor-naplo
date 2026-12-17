@@ -215,7 +215,16 @@ function renderReports(reports) {
       });
       actions.append(status, processButton, previewButton, deleteButton);
     } else {
-      actions.append(status, previewButton, deleteButton);
+      actions.append(status);
+      if (!report.sampleDate && report.status === 'Approved') {
+        const dateButton = document.createElement('button');
+        dateButton.type = 'button';
+        dateButton.className = 'report-preview-btn';
+        dateButton.textContent = 'Mintavételi dátum felismerése';
+        dateButton.addEventListener('click', () => startReportExtraction(report, dateButton));
+        actions.append(dateButton);
+      }
+      actions.append(previewButton, deleteButton);
     }
     header.append(file, actions);
 
@@ -461,6 +470,14 @@ async function startReportExtraction(report, button) {
   button.textContent = 'Feldolgozás…';
   try {
     const result = await window.LABORNAPLO_AUTH.extractReportValues(report.reportId);
+    if (report.status === 'Approved' && result.alreadyProcessed) {
+      showToast(result.metadataUpdated
+        ? 'A mintavételi dátum felismerése sikerült.'
+        : 'A dátumot nem sikerült biztosan felismerni. A lelet adatai nem változtak.');
+      reportsLoaded = false;
+      await loadReports(true);
+      return;
+    }
     showToast(result.alreadyProcessed ? 'A lelet már fel van dolgozva.' : 'A lelet feldolgozása elkészült.');
     showReportReview(report, result.items || []);
     reportsLoaded = false;
@@ -580,9 +597,28 @@ async function loadLabValues(force = false) {
   try {
     const items = await getCachedLabValues(force);
     labValuesList.replaceChildren();
-    labValuesCount.textContent = items.length + ' érték';
-    labValuesEmpty.hidden = items.length > 0;
+    const groups = new Map();
     for (const item of items) {
+      const key = item.reportId || item.originalFileName || 'unknown-report';
+      if (!groups.has(key)) groups.set(key, { items: [], sampleDate: item.sampleDate || null });
+      groups.get(key).items.push(item);
+      if (!groups.get(key).sampleDate && item.sampleDate) groups.get(key).sampleDate = item.sampleDate;
+    }
+    const orderedGroups = [...groups.entries()].sort((a, b) =>
+      String(b[1].sampleDate || '').localeCompare(String(a[1].sampleDate || ''))
+    );
+    labValuesCount.textContent = orderedGroups.length + ' lelet · ' + items.length + ' érték';
+    labValuesEmpty.hidden = items.length > 0;
+    for (const [reportId, group] of orderedGroups) {
+      const heading = document.createElement('div');
+      heading.className = 'latest-lab-report-heading';
+      const title = document.createElement('strong');
+      title.textContent = group.items[0]?.originalFileName || group.items[0]?.labName || 'Laborlelet';
+      const date = document.createElement('span');
+      date.textContent = 'Mintavétel: ' + formatDate(group.sampleDate);
+      heading.append(title, date);
+      labValuesList.append(heading);
+      for (const item of group.items) {
       const card = document.createElement('article');
       card.className = 'card lab-value-card';
       const main = document.createElement('div');
@@ -596,11 +632,9 @@ async function loadLabValues(force = false) {
       main.append(name, result);
       const meta = document.createElement('div');
       meta.className = 'lab-value-meta';
-      const date = document.createElement('span');
-      date.textContent = 'Mintavétel: ' + formatDate(item.sampleDate);
       const lab = document.createElement('span');
       lab.textContent = item.labName || item.originalFileName || 'Laborlelet';
-      meta.append(date, lab);
+      meta.append(lab);
       if (item.referenceRange) {
         const reference = document.createElement('span');
         reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
@@ -613,6 +647,7 @@ async function loadLabValues(force = false) {
       meta.append(flag);
       card.append(main, meta);
       labValuesList.append(card);
+      }
     }
   } catch (error) {
     labValuesError.textContent = error?.message || 'A laboreredmények betöltése nem sikerült.';
