@@ -102,6 +102,7 @@ function parseLabLine(line, pageNumber) {
   }
 
   const unit = tail
+    .replace(/(?:^|\s)\*(?=\s|$)/g, ' ')
     .replace(/(?:^|\s)(?:H|L|HIGH|LOW|magas|alacsony|emelkedett|csökkent)(?=\s|$)/gi, ' ')
     .replace(/[()\[\],;:]/g, ' ')
     .replace(/\s+/g, ' ')
