@@ -875,11 +875,13 @@ async function loadLatestLabValues(force = false) {
         reference.textContent = 'Referencia: ' + item.referenceRange;
         meta.append(reference);
       }
-      const flag = document.createElement('span');
-      flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-      flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-        item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-      meta.append(flag);
+      const status = getLabValueStatus(item);
+      if (status) {
+        const flag = document.createElement('span');
+        flag.className = 'lab-value-flag is-' + status;
+        flag.textContent = status === 'low' ? 'Alacsony' : status === 'high' ? 'Magas' : 'Normál';
+        meta.append(flag);
+      }
       card.append(main, meta);
       latestLabValuesList.append(card);
     }
