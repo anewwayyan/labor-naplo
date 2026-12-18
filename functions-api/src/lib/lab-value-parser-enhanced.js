@@ -95,7 +95,7 @@ function parseReference(value) {
     const high = numberOf(openUpper[1]);
     return high === null ? null : { referenceRange: '– ' + openUpper[1].replace(',', '.'), referenceLow: null, referenceHigh: high };
   }
-  const range = text.match(new RegExp('(' + NUMBER + ')\s*(?:-|–|—|\\bto\\b)\s*(' + NUMBER + ')', 'i'));
+  const range = text.match(new RegExp('(' + NUMBER + ')\s*(?:-|–|—|\bto\b)\s*(' + NUMBER + ')', 'i'));
   if (range) {
     const low = numberOf(range[1]);
     const high = numberOf(range[2]);
@@ -410,7 +410,7 @@ function extractLabCandidates(analyzeResult) {
         pendingReferenceLabel = false;
         continue;
       }
-      if (/^(?:c[ií]m|lakc[ií]m|\(?telefon\)?(?:sz[aá]m)?)(?:\\b|\s|$)/i.test(text)) {
+      if (/^(?:c[ií]m|lakc[ií]m|\(?telefon\)?(?:sz[aá]m)?)(?:\b|\s|$)/i.test(text)) {
         skipMetadataBlock = true;
         pendingParameterName = null;
         pendingReferenceLabel = false;
