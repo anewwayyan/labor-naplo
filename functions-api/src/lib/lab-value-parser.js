@@ -12,6 +12,8 @@ function isNonParameterName(value) {
   return (
     /^\+?\d[\d ()./-]{6,}$/.test(raw) ||
     /^\d{4}\s+.*\b(?:utca|u\.|ut|ter|t\.|krt\.|korut|koz)\b/.test(normalized) ||
+    /^(?:cim|lakcim|\(?telefon\)?(?:szam)?)(?:\b|\s|$)/.test(normalized) ||
+    /^budapest\b.*\b(?:utca|u\.|ut|ter|krt\.|korut|koz)\b/.test(normalized) ||
     /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\b/.test(normalized) ||
     /^\(?\s*nngyk\b/i.test(raw) ||
     /^\d{6,}:[a-z]\d{1,4}$/i.test(raw) ||
