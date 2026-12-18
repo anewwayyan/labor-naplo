@@ -655,6 +655,26 @@ async function toggleLabFavorite(item, button) {
   }
 }
 
+function getLabValueStatus(item) {
+  const numeric = item.valueNumeric === null || item.valueNumeric === undefined || item.valueNumeric === ''
+    ? null : Number(String(item.valueNumeric).replace(',', '.'));
+  if (numeric === null || !Number.isFinite(numeric)) return null;
+
+  const parsedRange = parseReferenceRange(item.referenceRange || '');
+  const low = item.referenceLow ?? parsedRange.low;
+  const high = item.referenceHigh ?? parsedRange.high;
+
+  if (parsedRange.operator === '<') return numeric >= high ? 'high' : 'normal';
+  if (parsedRange.operator === '≤') return numeric > high ? 'high' : 'normal';
+  if (parsedRange.operator === '>') return numeric <= low ? 'low' : 'normal';
+  if (parsedRange.operator === '≥') return numeric < low ? 'low' : 'normal';
+
+  if (low !== null && low !== undefined && numeric < Number(low)) return 'low';
+  if (high !== null && high !== undefined && numeric > Number(high)) return 'high';
+  if ((low !== null && low !== undefined) || (high !== null && high !== undefined)) return 'normal';
+  return null;
+}
+
 function createLabValueCard(item, favoriteKeys) {
   const card = document.createElement('article');
   card.className = 'card lab-value-card';
@@ -674,11 +694,13 @@ function createLabValueCard(item, favoriteKeys) {
     reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
     meta.append(reference);
   }
-  const flag = document.createElement('span');
-  flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-  flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-    item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-  meta.append(flag);
+  const status = getLabValueStatus(item);
+  if (status) {
+    const flag = document.createElement('span');
+    flag.className = 'lab-value-flag is-' + status;
+    flag.textContent = status === 'low' ? 'Alacsony' : status === 'high' ? 'Magas' : 'Normál';
+    meta.append(flag);
+  }
   card.append(main, meta);
   if (labFavoritesAvailable) {
     const favoriteButton = document.createElement('button');
@@ -853,11 +875,13 @@ async function loadLatestLabValues(force = false) {
         reference.textContent = 'Referencia: ' + item.referenceRange;
         meta.append(reference);
       }
-      const flag = document.createElement('span');
-      flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-      flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-        item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-      meta.append(flag);
+      const status = getLabValueStatus(item);
+      if (status) {
+        const flag = document.createElement('span');
+        flag.className = 'lab-value-flag is-' + status;
+        flag.textContent = status === 'low' ? 'Alacsony' : status === 'high' ? 'Magas' : 'Normál';
+        meta.append(flag);
+      }
       card.append(main, meta);
       latestLabValuesList.append(card);
     }

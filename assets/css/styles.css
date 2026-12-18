@@ -827,8 +827,10 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
 .lab-value-name { font-size: 14px; font-weight: 750; }
 .lab-value-result { font-size: 20px; font-weight: 800; white-space: nowrap; }
 .lab-value-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 9px; color: var(--muted); font-size: 11px; }
-.lab-value-flag { color: #984653; font-size: 11px; font-weight: 750; }
-.lab-value-flag.is-normal { color: var(--primary-dark); }
+.lab-value-flag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 750; }
+.lab-value-flag.is-low { color: #2874c8; }
+.lab-value-flag.is-normal { color: #21845a; }
+.lab-value-flag.is-high { color: #c43d45; }
 @media (max-width: 700px) {
   .review-value-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .review-field:first-child { grid-column: 1 / -1; }
