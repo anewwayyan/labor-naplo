@@ -302,6 +302,36 @@ test('extracts one-sided open reference intervals without inventing a missing bo
   assert.equal(result[1].isAbnormal, true);
 });
 
+test('does not mix an abnormal-status cell into the reference interval', () => {
+  const cell = (rowIndex, columnIndex, content) => ({
+    rowIndex, columnIndex, content,
+    boundingRegions: [{ pageNumber: 1 }]
+  });
+  const cells = [
+    cell(0, 2, 'Vizsgálat'),
+    cell(0, 3, 'Eredmény'),
+    cell(0, 4, 'Minősítés'),
+    cell(0, 5, 'Referenciatartomány'),
+    cell(1, 2, 'EGFR-EPI'),
+    cell(1, 3, '77'),
+    cell(1, 4, 'alacsony'),
+    cell(1, 5, '> 90 ml/min/1.73 m2'),
+    cell(1, 6, 'VALIDÁLT')
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ rowCount: 2, columnCount: 7, boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'eGFR-EPI');
+  assert.equal(result[0].parsedNumericValue, 77);
+  assert.equal(result[0].referenceRange, '>90');
+  assert.equal(result[0].referenceLow, 90);
+  assert.equal(result[0].referenceHigh, null);
+  assert.equal(result[0].isAbnormal, true);
+});
+
 test('reassembles reference intervals split across adjacent OCR table cells', () => {
   const cell = (rowIndex, columnIndex, content) => ({
     rowIndex, columnIndex, content,
