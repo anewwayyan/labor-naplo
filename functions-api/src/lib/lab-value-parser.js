@@ -4,6 +4,21 @@ const NUMBER_RE = /[<>≤≥]?\s*-?\d{1,8}(?:[.,]\d{1,6})?/;
 const RANGE_RE = /(-?\d{1,8}(?:[.,]\d{1,6})?)\s*(?:-|–|—|\bto\b)\s*(-?\d{1,8}(?:[.,]\d{1,6})?)/i;
 const LIMIT_RE = /(?:([<>≤≥])\s*(-?\d{1,8}(?:[.,]\d{1,6})?)|(-?\d{1,8}(?:[.,]\d{1,6})?)\s*([<>≤≥]))/;
 
+
+function isNonParameterName(value) {
+  const raw = String(value || '').replace(/\\s+/g, ' ').trim();
+  if (!raw) return true;
+  const normalized = raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('hu-HU');
+  return (
+    /^\\+?\\d[\\d ()./-]{6,}$/.test(raw) ||
+    /^\\d{4}\\s+[\\p{L}][\\p{L} .'-]*(?:,?\\s+(?:[ivxlcdm]+\\.?\\s*)?(?:utca|u\\.|ut|\\bter\\b|t\\.|krt\\.|körút|koz|koz)\\b)/iu.test(raw) ||
+    /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\\b/.test(normalized) ||
+    /^\\(?\\s*nngyk\\b/i.test(raw) ||
+    /^\\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
+    /^\\d{6,}[_-][a-z0-9_-]{8,}$/i.test(raw)
+  );
+}
+
 function toNumber(value) {
   if (typeof value !== 'string') return null;
   if (/[<>≤≥]/.test(value)) return null;
@@ -23,7 +38,7 @@ function parseLabLine(line, pageNumber) {
   const rawParameterName = match[1].trim().replace(/[|:;,.\s]+$/, '');
   const rawValue = match[2].trim();
   let tail = match[3].trim();
-  if (rawParameterName.length < 2 || !/[a-záéíóöőúüű]/i.test(rawParameterName)) return null;
+  if (rawParameterName.length < 2 || !/[a-záéíóöőúüű]/i.test(rawParameterName) || isNonParameterName(rawParameterName)) return null;
   if (/^(?:oldal|page|dátum|date|azonosító|taj|születési)/i.test(rawParameterName) ||
       /\b(?:mintavétel|dátum|date|azonosító|taj|születési|laboratórium|leletszám)\b/i.test(rawParameterName)) return null;
 
@@ -219,4 +234,4 @@ function extractLabCandidates(analyzeResult) {
   }).slice(0, 500);
 }
 
-module.exports = { extractLabCandidates, parseLabLine, toNumber };
+module.exports = { extractLabCandidates, parseLabLine, toNumber, isNonParameterName };
