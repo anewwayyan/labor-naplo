@@ -4,7 +4,7 @@ const { parseLabLine, isNonParameterName } = require('./lab-value-parser');
 
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:[-\s]?tartomány|[-\s]?tartom(?:ány)?)?|egység|unit|result|test name)$/i;
-const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
+const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|szül|születési|született|cím|lakcím|telefon|fax|lelet|laboratórium|vizsgálati eredmények)\b/i;
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
 
@@ -494,7 +494,12 @@ function extractLabCandidates(analyzeResult) {
 
   const seen = new Set();
   return candidates.map(x => x.item).filter(item => {
-    const key = [item.sourcePageNumber, item.rawParameterName.toLocaleLowerCase('hu-HU'), item.rawValue, item.unit].join('|');
+    const name = normalizeParameterName(item.rawParameterName);
+    // Apply the same metadata/header guard to both table- and line-derived
+    // candidates. OCR can expose the same row through more than one route.
+    if (!name || headerKind(name) || FIELD_LABEL.test(name) ||
+        METADATA_LINE.test(name) || isNonParameterName(name)) return false;
+    const key = [item.sourcePageNumber, name.toLocaleLowerCase('hu-HU'), item.rawValue, item.unit].join('|');
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
