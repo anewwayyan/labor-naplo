@@ -8,23 +8,25 @@ const LIMIT_RE = /(?:([<>≤≥])\s*(-?\d{1,8}(?:[.,]\d{1,6})?)|(-?\d{1,8}(?:[.,
 function isNonParameterName(value) {
   const raw = String(value || '').replace(/\s+/g, ' ').trim();
   if (!raw) return true;
-  const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
+  // OCR may retain an opening bracket or punctuation before address/contact fields.
+  const cleaned = raw.replace(/^[\s([{"'.,;:]+/, '').trim();
+  const normalized = cleaned.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
   return (
     /^\+?\d[\d ()./-]{6,}$/.test(raw) ||
-    /^\d{4}\s+.*\b(?:utca|u\.?|ut|ter|t\.?|krt\.?|korut|koz)\b/.test(normalized) ||
-    /^(?:cim|lakcim|\(?telefon\)?(?:szam)?|fax)(?:\b|\s|$)/.test(normalized) ||
+    /^\(?\s*\d{4}\s+.*\b(?:utca|u\.?|ut|ter|t\.?|krt\.?|korut|koz)\b/.test(normalized) ||
+    /^(?:cim|lakcim|telefon(?:szam)?|tel(?:ephone)?|phone|fax)(?:\b|\s|$)/.test(normalized) ||
     /^budapest\b.*\b(?:utca|u\.?|ut|ter|krt\.?|korut|koz)\b/.test(normalized) ||
-    /^\d{4}\s+budapest\b/.test(normalized) ||
+    /^\(?\s*\d{4}\s+budapest\b/.test(normalized) ||
     /^(?:szul|szuletesi|szuletett)(?:\b|\s|$)/.test(normalized) ||
     /^(?:19|20)\d{2}[./-]\d{1,2}(?:[./-]\d{1,2})?\.?$/.test(normalized) ||
     /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\b/.test(normalized) ||
-    /^\(?\s*nngyk\b/i.test(raw) ||
-    /^\d{6,}:[a-z]\d{1,4}$/i.test(raw) ||
-    /^\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
-    /^\d{6,}[_-][a-z0-9_-]{8,}$/i.test(raw)
+    /^\(?\s*nngyk\b/i.test(cleaned) ||
+    /^\d{6,}:[a-z]\d{1,4}$/i.test(cleaned) ||
+    /^\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(cleaned) ||
+    /^\d{6,}[:_-][a-z]\d{1,5}(?:[_-][a-z0-9]+){1,}$/i.test(cleaned) ||
+    /^\d{6,}[_-][a-z0-9_-]{8,}$/i.test(cleaned)
   );
 }
-
 function toNumber(value) {
   if (typeof value !== 'string') return null;
   if (/[<>≤≥]/.test(value)) return null;
