@@ -158,3 +158,18 @@ test('extracts an open-ended lower reference bound from an inline result row', (
   assert.equal(item.referenceHigh, null);
   assert.equal(item.isAbnormal, false);
 });
+
+test('removes standalone asterisks from units without changing result values', () => {
+  const egfr = parseLabLine('eGFR 63 * mL/min', 1);
+  assert.equal(egfr.rawValue, '63');
+  assert.equal(egfr.parsedNumericValue, 63);
+  assert.equal(egfr.unit, 'mL/min');
+
+  const triglycerides = parseLabLine('Triglicerid 3.11 * mmol/L', 1);
+  assert.equal(triglycerides.rawValue, '3.11');
+  assert.equal(triglycerides.parsedNumericValue, 3.11);
+  assert.equal(triglycerides.unit, 'mmol/L');
+
+  const normal = parseLabLine('Glükóz 5.2 mmol/L', 1);
+  assert.equal(normal.unit, 'mmol/L');
+});
