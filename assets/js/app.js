@@ -209,7 +209,7 @@ function renderReports(reports) {
       processButton.type = 'button';
       processButton.className = 'report-preview-btn';
       processButton.textContent = report.status === 'Review'
-        ? 'Ellenőrzés'
+        ? 'Jóváhagyás'
         : report.sampleDate ? 'Feldolgozás' : 'Mintavételi dátum felismerése';
       processButton.addEventListener('click', () => {
         if (report.status === 'Review') openReportReview(report);
