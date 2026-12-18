@@ -163,7 +163,7 @@ test('removes standalone asterisks from units without changing result values', (
   const egfr = parseLabLine('eGFR 63 * mL/min', 1);
   assert.equal(egfr.rawValue, '63');
   assert.equal(egfr.parsedNumericValue, 63);
-  assert.equal(egfr.unit, 'mL/min');
+  assert.equal(egfr.unit, 'ml/min');
 
   const triglycerides = parseLabLine('Triglicerid 3.11 * mmol/L', 1);
   assert.equal(triglycerides.rawValue, '3.11');
@@ -172,6 +172,20 @@ test('removes standalone asterisks from units without changing result values', (
 
   const normal = parseLabLine('Glükóz 5.2 mmol/L', 1);
   assert.equal(normal.unit, 'mmol/L');
+});
+
+test('normalizes eGFR units with and without the 1.73 m2 body-surface-area suffix', () => {
+  const withSuffix = parseLabLine('eGFR 77 ml/min/1.73 m2', 1);
+  assert.equal(withSuffix.rawValue, '77');
+  assert.equal(withSuffix.unit, 'ml/min');
+
+  const withoutSuffix = parseLabLine('eGFR 63 mL/min', 1);
+  assert.equal(withoutSuffix.rawValue, '63');
+  assert.equal(withoutSuffix.unit, 'ml/min');
+
+  // Do not normalize the same unit text for unrelated laboratory tests.
+  const unrelated = parseLabLine('Másik vizsgálat 63 mL/min', 1);
+  assert.equal(unrelated.unit, 'mL/min');
 });
 
 test('rejects OCR-split address, telephone and report identifier fragments as analyte names', () => {
