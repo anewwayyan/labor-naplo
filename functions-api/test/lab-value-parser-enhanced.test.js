@@ -4,6 +4,38 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { extractLabCandidates } = require('../src/lib/lab-value-parser-enhanced');
 
+test('removes trailing unselected OCR markers from plain-text parameter names', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'Glükóz :unselected' },
+      { content: 'Eredmény: 5,5 mmol/L' }
+    ] }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Glükóz');
+  assert.equal(result[0].rawValue, '5,5');
+  assert.equal(result[0].unit, 'mmol/L');
+});
+
+test('removes trailing unselected OCR markers from table parameter names', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'Eredmény' },
+    { rowIndex: 0, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 1, columnIndex: 0, content: 'Fehérvérsejt szám :unselected' },
+    { rowIndex: 1, columnIndex: 1, content: '8,90' },
+    { rowIndex: 1, columnIndex: 2, content: 'G/L' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Fehérvérsejt szám');
+  assert.equal(result[0].rawValue, '8,90');
+  assert.equal(result[0].unit, 'G/L');
+});
+
 test('extracts structured results from separate OCR lines', () => {
   const lines = [
     'Glükóz', 'Eredmény: 5,5 mmol/L', 'Referencia: 3,9-5,6 mmol/L',

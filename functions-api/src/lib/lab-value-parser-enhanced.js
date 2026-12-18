@@ -54,7 +54,11 @@ function extractSampleDate(analyzeResult) {
   return null;
 }
 function normalizeParameterName(value) {
-  return String(value || '').replace(/^\s*[-–—•]\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(value || '')
+    .replace(/\s*:unselected:?\s*$/i, '')
+    .replace(/^\s*[-–—•]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function numberOf(value) {
@@ -400,7 +404,7 @@ function extractLabCandidates(analyzeResult) {
 
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
-      const text = String(line && line.content || '').replace(/\s+/g, ' ').trim();
+      const text = normalizeParameterName(line && line.content || '');
       if (!text || REPORT_FOOTER_LINE.test(text)) continue;
       const bounds = boundsOf(line);
 
