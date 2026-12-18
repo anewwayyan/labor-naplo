@@ -14,6 +14,7 @@ function isNonParameterName(value) {
     /^\d{4}\s+.*\b(?:utca|u\.|ut|ter|t\.|krt\.|korut|koz)\b/.test(normalized) ||
     /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\b/.test(normalized) ||
     /^\(?\s*nngyk\b/i.test(raw) ||
+    /^\d{6,}:[a-z]\d{1,4}$/i.test(raw) ||
     /^\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
     /^\d{6,}[_-][a-z0-9_-]{8,}$/i.test(raw)
   );
