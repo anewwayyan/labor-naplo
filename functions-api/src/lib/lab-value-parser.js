@@ -116,6 +116,13 @@ function parseLabLine(line, pageNumber) {
     unit = 'ml/min';
   }
 
+  // OCR can mistake the micro sign (µ) for "p" in serum iron units.
+  // Restrict this correction to serum iron so genuine pmol/L units elsewhere remain intact.
+  const normalizedParameterName = rawParameterName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
+  if (/^(?:szerum\s+)?vas$/.test(normalizedParameterName) && /^pmol\s*\/\s*l$/i.test(unit || '')) {
+    unit = 'µmol/L';
+  }
+
   const parsedNumericValue = toNumber(rawValue);
   let isAbnormal = null;
   if (parsedNumericValue !== null && referenceLimit) {
