@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseLabLine } = require('./lab-value-parser');
+const { parseLabLine, isNonParameterName } = require('./lab-value-parser');
 
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
 const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:[-\s]?tartomány|[-\s]?tartom(?:ány)?)?|egység|unit|result|test name)$/i;
@@ -341,7 +341,7 @@ function extractTableCandidates(analyzeResult) {
       // Keep the canonical analyte name and leave its unit in the dedicated unit cell.
       if (/^eGFR(?:-EPI)?(?:\s|\(|$)/i.test(name)) name = 'eGFR-EPI';
       if (name.length < 2 || value.length < 1 || !/[a-záéíóöőúüű]/i.test(name)) continue;
-      if (METADATA_LINE.test(name) || headerKind(name)) continue;
+      if (METADATA_LINE.test(name) || headerKind(name) || isNonParameterName(name)) continue;
 
       let unit = String(unitCell?.content || '').trim();
       if (/kreatinin/i.test(name) && /^mol\s*\/\s*l$/i.test(unit)) unit = 'µmol/L';
@@ -424,6 +424,7 @@ function extractLabCandidates(analyzeResult) {
       const namedParameter = text.match(/^(?:vizsgálat(?: neve)?|test name)\s*[:：]\s*(.+)$/i);
       if (namedParameter) {
         pendingParameterName = normalizeParameterName(namedParameter[1]);
+        if (isNonParameterName(pendingParameterName)) pendingParameterName = null;
         continue;
       }
       if (/^(?:vizsgálat(?: neve)?|test name)$/i.test(text)) {

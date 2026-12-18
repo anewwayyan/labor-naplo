@@ -383,3 +383,35 @@ test('extracts a sample date only when it is associated with a sample-collection
     { content: 'Lelet dátuma: 2026.12.10.' }
   ] }] }), null);
 });
+
+
+test('filters addresses, phone numbers, document labels and technical identifiers as parameter names', () => {
+  const invalidNames = [
+    '1183 Budapest, Thököly út',
+    '1045 Budapest IV., Virág utca',
+    '+36 1 234 5678',
+    'Generálás időpontja',
+    'Létrehozás dátuma',
+    'Kiadás időpontja',
+    '(NNGYK',
+    '001027682:E42 20260227-46-116317805-ZxVk',
+    '001027682_E42_20260227_46_116317805_ZxVk'
+  ];
+  for (const name of invalidNames) {
+    const lines = [
+      { content: name },
+      { content: 'Eredmény: 12 mmol/L' }
+    ];
+    const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines }] });
+    assert.equal(result.length, 0, `Unexpected candidate from metadata: ${name}`);
+  }
+});
+
+test('keeps genuine parameter names containing digits or punctuation', () => {
+  const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [
+    { content: '25-OH D-vitamin 32 ng/mL' },
+    { content: 'HbA1c 5.4 %' },
+    { content: 'T3 1.2 nmol/L' }
+  ] }] });
+  assert.deepEqual(result.map(item => item.rawParameterName), ['25-OH D-vitamin', 'HbA1c', 'T3']);
+});
