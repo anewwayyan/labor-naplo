@@ -324,7 +324,7 @@ test('does not mix an abnormal-status cell into the reference interval', () => {
   });
 
   assert.equal(result.length, 1);
-  assert.equal(result[0].rawParameterName, 'EGFR-EPI');
+  assert.equal(result[0].rawParameterName, 'eGFR-EPI');
   assert.equal(result[0].parsedNumericValue, 77);
   assert.equal(result[0].referenceRange, '> 90');
   assert.equal(result[0].referenceLow, 90);
