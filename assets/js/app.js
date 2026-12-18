@@ -208,9 +208,9 @@ function renderReports(reports) {
       const processButton = document.createElement('button');
       processButton.type = 'button';
       processButton.className = 'report-preview-btn';
-      // Keep the approval action label consistent; Draft reports start OCR,
-      // while Review reports open the extracted values for user approval.
-      processButton.textContent = 'Jóváhagyás';
+      processButton.textContent = report.status === 'Review'
+        ? 'Ellenőrzés'
+        : 'Jóváhagyás';
       processButton.addEventListener('click', () => {
         if (report.status === 'Review') openReportReview(report);
         else startReportExtraction(report, processButton);
