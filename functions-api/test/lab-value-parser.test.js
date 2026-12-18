@@ -173,3 +173,16 @@ test('removes standalone asterisks from units without changing result values', (
   const normal = parseLabLine('Glükóz 5.2 mmol/L', 1);
   assert.equal(normal.unit, 'mmol/L');
 });
+
+test('rejects OCR-split address, telephone and report identifier fragments as analyte names', () => {
+  const { isNonParameterName } = require('../src/lib/lab-value-parser');
+
+  assert.equal(parseLabLine('(1183 Budapest, Thököly út 3', 1), null);
+  assert.equal(parseLabLine('.Tel . 297-12-10 Fax 29', 1), null);
+  assert.equal(parseLabLine('001027682:E42_20260227-46-116317805-ZxVk2 4', 1), null);
+
+  assert.equal(isNonParameterName('(1183 Budapest, Thököly út'), true);
+  assert.equal(isNonParameterName('.Tel .'), true);
+  assert.equal(isNonParameterName('001027682:E42_20260227-46-116317805-ZxVk2'), true);
+  assert.equal(parseLabLine('Triglicerid 3.11 mmol/L', 1).rawParameterName, 'Triglicerid');
+});
