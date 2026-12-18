@@ -401,11 +401,26 @@ function extractLabCandidates(analyzeResult) {
     const lines = Array.isArray(page.lines) ? page.lines : [];
     let pendingParameterName = null;
     let pendingReferenceLabel = false;
+    let skipMetadataBlock = false;
 
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const text = normalizeParameterName(line && line.content || '');
       if (!text || REPORT_FOOTER_LINE.test(text)) continue;
+      const isParameterNameHeader = /^(?:vizsgálat(?:\s+neve)?|test name)$/i.test(text);
+      if (isParameterNameHeader) {
+        skipMetadataBlock = false;
+        pendingParameterName = null;
+        pendingReferenceLabel = false;
+        continue;
+      }
+      if (/^(?:c[ií]m|lakc[ií]m|\(?telefon\)?(?:sz[aá]m)?)(?:\b|\s|$)/i.test(text)) {
+        skipMetadataBlock = true;
+        pendingParameterName = null;
+        pendingReferenceLabel = false;
+        continue;
+      }
+      if (skipMetadataBlock) continue;
       const bounds = boundsOf(line);
 
       const referenceLabel = text.match(/^referencia(?:[-\s]?tartomány|[-\s]?tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);

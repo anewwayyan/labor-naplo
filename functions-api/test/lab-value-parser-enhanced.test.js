@@ -439,6 +439,46 @@ test('filters addresses, phone numbers, document labels and technical identifier
   }
 });
 
+test('skips address and phone metadata blocks in the real OCR line order', () => {
+  const lines = [
+    'Vizsgálat neve',
+    'Cím',
+    'Eredmény',
+    '1183',
+    'Mértékegység',
+    'Budapest Thököly út 3',
+    'Referencia-tartomány',
+    'Vizsgálat neve',
+    'Lakcím',
+    'Eredmény',
+    '1045',
+    'Mértékegység',
+    'Budapest IV. Virág utca',
+    'Referencia-tartomány',
+    'Vizsgálat neve',
+    '(telefon) +36',
+    'Eredmény',
+    '1',
+    'Mértékegység',
+    '297 12 10/146',
+    'Vizsgálat neve',
+    '(telefon)',
+    'Eredmény',
+    '20',
+    'Mértékegység',
+    '482 34 25',
+    'Vizsgálat neve',
+    '001027682:E42_20260227-46-116317805-ZxVk2',
+    'Eredmény',
+    'Mértékegység',
+    '4'
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: lines.map(content => ({ content, boundingRegions: [] })) }]
+  });
+  assert.deepEqual(result, []);
+});
+
 test('keeps genuine parameter names containing digits or punctuation', () => {
   const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [
     { content: '25-OH D-vitamin 32 ng/mL' },
