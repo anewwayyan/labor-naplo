@@ -397,13 +397,14 @@ test('filters addresses, phone numbers, document labels and technical identifier
     '001027682:E42 20260227-46-116317805-ZxVk',
     '001027682_E42_20260227_46_116317805_ZxVk'
   ];
-  const lines = [];
   for (const name of invalidNames) {
-    lines.push({ content: name });
-    lines.push({ content: 'Eredmény: 12 mmol/L' });
+    const lines = [
+      { content: name },
+      { content: 'Eredmény: 12 mmol/L' }
+    ];
+    const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines }] });
+    assert.equal(result.length, 0, `Unexpected candidate from metadata: ${name}`);
   }
-  const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines }] });
-  assert.equal(result.length, 0);
 });
 
 test('keeps genuine parameter names containing digits or punctuation', () => {
