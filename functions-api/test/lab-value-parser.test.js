@@ -188,6 +188,24 @@ test('normalizes eGFR units with and without the 1.73 m2 body-surface-area suffi
   assert.equal(unrelated.unit, 'mL/min');
 });
 
+test('corrects OCR pmol/L to µmol/L only for serum iron', () => {
+  const serumIron = parseLabLine('Szérum vas 18 pmol/L', 1);
+  assert.equal(serumIron.rawValue, '18');
+  assert.equal(serumIron.parsedNumericValue, 18);
+  assert.equal(serumIron.unit, 'µmol/L');
+
+  const ironWithoutSerumPrefix = parseLabLine('Vas 18 pmol/L', 1);
+  assert.equal(ironWithoutSerumPrefix.unit, 'µmol/L');
+
+  // pmol/L is a valid unit for other analytes and must not be rewritten.
+  const unrelated = parseLabLine('Másik vizsgálat 18 pmol/L', 1);
+  assert.equal(unrelated.unit, 'pmol/L');
+
+  // Correctly spelled micro-units remain unchanged.
+  const alreadyCorrect = parseLabLine('Szérum vas 18 µmol/L', 1);
+  assert.equal(alreadyCorrect.unit, 'µmol/L');
+});
+
 test('rejects OCR-split address, telephone and report identifier fragments as analyte names', () => {
   const { isNonParameterName } = require('../src/lib/lab-value-parser');
 
