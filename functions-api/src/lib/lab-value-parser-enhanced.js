@@ -272,17 +272,31 @@ function extractTableCandidates(analyzeResult) {
         valueCell = get(columns.value);
         unitCell = columns.unit === undefined ? null : get(columns.unit);
         if (columns.reference !== undefined) {
-          // Some lab reports place the reference interval in several adjacent
-          // OCR columns (for example: "4.50" | "-" | "11.00"). Reassemble
-          // only the cells between the unit and reference columns so codes and
-          // scores to the right are never mistaken for reference limits.
+          // Reference intervals can be split across adjacent OCR columns
+          // (for example: "4.50" | "-" | "11.00"). Keep only numeric limits,
+          // comparison operators and dash separators: status cells such as
+          // "alacsony" must never become part of the reference expression.
           const referenceStart = columns.unit ?? columns.value;
           const referenceParts = byColumn
             .filter(cell => cell.columnIndex > referenceStart && cell.columnIndex <= columns.reference)
             .map(cell => String(cell.content || '').replace(/:unselected:/gi, ' ').replace(/\s+/g, ' ').trim())
-            .filter(Boolean);
+            .filter(value =>
+              /^(?:[<>≤≥]\s*)?-?\d{1,8}(?:[.,]\d{1,6})?$/.test(value) ||
+              /^[-–—]+$/.test(value)
+            );
           const combinedReference = referenceParts.join(' ').replace(/\s+/g, ' ').trim();
-          referenceCell = combinedReference ? { content: combinedReference } : get(columns.reference);
+          const directReferenceCell = get(columns.reference);
+          const directReference = String(directReferenceCell?.content || '').replace(/:unselected:/gi, ' ').replace(/\s+/g, ' ').trim();
+          const combinedIsRange = combinedReference && parseReference(combinedReference);
+          const directIsReference = directReference && (
+            parseReference(directReference) ||
+            /^-?\d{1,8}(?:[.,]\d{1,6})?$/.test(directReference)
+          );
+          referenceCell = combinedIsRange
+            ? { content: combinedReference }
+            : directIsReference
+              ? directReferenceCell
+              : (combinedReference ? { content: combinedReference } : directReferenceCell);
         }
       } else {
         // Headerless tables: identify a result cell by its numeric leading
