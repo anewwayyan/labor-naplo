@@ -6,16 +6,16 @@ const LIMIT_RE = /(?:([<>≤≥])\s*(-?\d{1,8}(?:[.,]\d{1,6})?)|(-?\d{1,8}(?:[.,
 
 
 function isNonParameterName(value) {
-  const raw = String(value || '').replace(/\\s+/g, ' ').trim();
+  const raw = String(value || '').replace(/\s+/g, ' ').trim();
   if (!raw) return true;
-  const normalized = raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('hu-HU');
+  const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
   return (
-    /^\\+?\\d[\\d ()./-]{6,}$/.test(raw) ||
-    /^\\d{4}\\s+[\\p{L}][\\p{L} .'-]*(?:,?\\s+(?:[ivxlcdm]+\\.?\\s*)?(?:utca|u\\.|ut|\\bter\\b|t\\.|krt\\.|körút|koz|koz)\\b)/iu.test(raw) ||
-    /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\\b/.test(normalized) ||
-    /^\\(?\\s*nngyk\\b/i.test(raw) ||
-    /^\\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
-    /^\\d{6,}[_-][a-z0-9_-]{8,}$/i.test(raw)
+    /^\+?\d[\d ()./-]{6,}$/.test(raw) ||
+    /^\d{4}\s+[\p{L}][\p{L} .'-]*(?:,?\s+(?:[ivxlcdm]+\.?\s*)?(?:utca|u\.|ut|\bter\b|t\.|krt\.|körút|koz|koz)\b)/iu.test(raw) ||
+    /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\b/.test(normalized) ||
+    /^\(?\s*nngyk\b/i.test(raw) ||
+    /^\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
+    /^\d{6,}[_-][a-z0-9_-]{8,}$/i.test(raw)
   );
 }
 
