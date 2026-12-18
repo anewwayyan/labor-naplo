@@ -11,7 +11,7 @@ function isNonParameterName(value) {
   const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
   return (
     /^\+?\d[\d ()./-]{6,}$/.test(raw) ||
-    /^\d{4}\s+[\p{L}][\p{L} .'-]*(?:,?\s+(?:[ivxlcdm]+\.?\s*)?(?:utca|u\.|ut|\bter\b|t\.|krt\.|korut|koz)\b)/iu.test(normalized) ||
+    /^\d{4}\s+.*\b(?:utca|u\.|ut|ter|t\.|krt\.|korut|koz)\b/.test(normalized) ||
     /^(?:generalas idopontja|letrehozas datuma|kiadas idopontja|generalas datuma|letrehozas idopontja|kiadas datuma)\b/.test(normalized) ||
     /^\(?\s*nngyk\b/i.test(raw) ||
     /^\d{6,}[:_ -][a-z0-9][a-z0-9:_ -]{8,}$/i.test(raw) ||
