@@ -104,15 +104,15 @@ function parseLabLine(line, pageNumber) {
   }
 
   let unit = tail
-    .replace(/(?:^|\\s)\\*(?=\\s|$)/g, ' ')
-    .replace(/(?:^|\\s)(?:H|L|HIGH|LOW|magas|alacsony|emelkedett|csökkent)(?=\\s|$)/gi, ' ')
-    .replace(/[()\\[\\],;:]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/(?:^|\s)\*(?=\s|$)/g, ' ')
+    .replace(/(?:^|\s)(?:H|L|HIGH|LOW|magas|alacsony|emelkedett|csökkent)(?=\s|$)/gi, ' ')
+    .replace(/[()\[\],;:]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 50) || null;
 
   // Keep eGFR units consistent across laboratories (with or without 1.73 m²).
-  if (/^eGFR\\b/i.test(rawParameterName) && /^ml\\s*\\/\\s*min\\b/i.test(unit || '')) {
+  if (/^eGFR\b/i.test(rawParameterName) && /^ml\s*\/\s*min\b/i.test(unit || '')) {
     unit = 'ml/min';
   }
 
