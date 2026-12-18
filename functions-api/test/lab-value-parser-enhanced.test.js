@@ -25,6 +25,35 @@ test('extracts structured results from separate OCR lines', () => {
   assert.deepEqual(result.map(x => x.referenceHigh), [5.6, 5.2, 5, 4, null]);
 });
 
+
+test('recognizes reference headers with and without a hyphen or space', () => {
+  const makeTable = header => {
+    const cell = (rowIndex, columnIndex, content) => ({ rowIndex, columnIndex, content });
+    return { boundingRegions: [{ pageNumber: 1 }], cells: [
+      cell(0, 0, 'Vizsgálat'), cell(0, 1, 'Eredmény'),
+      cell(0, 2, 'Mértékegység'), cell(0, 3, header),
+      cell(1, 0, 'Glükóz'), cell(1, 1, '5,5'),
+      cell(1, 2, 'mmol/L'), cell(1, 3, '3,9–5,6')
+    ] };
+  };
+  for (const header of ['Referencia-tartomány', 'Referenciatartomány', 'Referencia tartomány']) {
+    const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [] }], tables: [makeTable(header)] });
+    assert.equal(result.length, 1, header);
+    assert.equal(result[0].referenceRange, '3,9–5,6', header);
+    assert.equal(result[0].referenceLow, 3.9, header);
+    assert.equal(result[0].referenceHigh, 5.6, header);
+  }
+});
+
+test('recognizes a detached Referenciatartomány OCR line', () => {
+  const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [
+    { content: 'Glükóz 5,5 mmol/L' },
+    { content: 'Referenciatartomány: 3,9–5,6 mmol/L' }
+  ] }] });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].referenceRange, '3,9–5,6');
+});
+
 test('ignores report headings and metadata', () => {
   const result = extractLabCandidates({
     pages: [{ pageNumber: 1, lines: ['Laboratóriumi lelet', 'Vizsgálati eredmények', 'Mintavétel dátuma']

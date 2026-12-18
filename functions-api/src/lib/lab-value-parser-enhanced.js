@@ -3,7 +3,7 @@
 const { parseLabLine } = require('./lab-value-parser');
 
 const NUMBER = '-?\\d{1,8}(?:[.,]\\d{1,6})?';
-const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:-tartomány|-tartom(?:ány)?)?|egység|unit|result|test name)$/i;
+const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység|mertekegyseg|referencia(?:[-\s]?tartomány|[-\s]?tartom(?:ány)?)?|egység|unit|result|test name)$/i;
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|születési|lelet|laboratórium|vizsgálati eredmények)\b/i;
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
@@ -215,7 +215,8 @@ function headerKind(value) {
   if (/^(vizsgalat|vizsgalat neve|megnevezes|parameter|paramet?r|test name)$/.test(text)) return 'name';
   if (/^(eredmeny|result|ertek|mert ertek|value|meres|meresi eredmeny)$/.test(text)) return 'value';
   if (/^(mertekegyseg|egyseg|unit)$/.test(text)) return 'unit';
-  if (/^(referencia|referencia tartomany|referencia ertek|ref tartomany|reference|reference range|normal tartomany)$/.test(text)) return 'reference';
+  const compact = text.replace(/\s+/g, '');
+  if (/^(?:referencia(?:tartomany|ertek)?|ref(?:tartomany)?|reference(?:range)?|normaltartomany)$/.test(compact)) return 'reference';
   return null;
 }
 
@@ -389,7 +390,7 @@ function extractLabCandidates(analyzeResult) {
       if (!text || REPORT_FOOTER_LINE.test(text)) continue;
       const bounds = boundsOf(line);
 
-      const referenceLabel = text.match(/^referencia(?:-tartomány|-tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
+      const referenceLabel = text.match(/^referencia(?:[-\s]?tartomány|[-\s]?tartom(?:ány)?)?\s*[:：]?\s*(.*)$/i);
       if (referenceLabel) {
         const parsed = parseReference(referenceLabel[1]);
         if (parsed) references.push({ page: page.pageNumber, index, bounds, value: parsed });
