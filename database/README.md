@@ -25,6 +25,7 @@ These scripts target the Azure SQL database `labor-naplo-db` on
    that user under RLS.
 
 6. Run `003_create_user_profiles.sql` after the existing schema and RLS migrations. It creates the per-user profile root and the health-background collections (`HealthConditions`, `MedicalEvents`, `Medications`, `Allergies`) with a dedicated RLS policy. This migration is also manual; review it before execution and do not put real health data into test records.
+7. Run `005_create_lab_parameter_favorites.sql` after `002_enable_row_level_security.sql` and `003_create_user_profiles.sql`. It creates the per-user favorites table, grants only the required favorites operations, and adds the tenant-owner predicate to the existing `LabOwnerIsolation` policy. This migration is manual and does not modify existing lab results.
 
 ## Security notes
 

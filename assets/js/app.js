@@ -208,14 +208,25 @@ function renderReports(reports) {
       const processButton = document.createElement('button');
       processButton.type = 'button';
       processButton.className = 'report-preview-btn';
-      processButton.textContent = report.status === 'Review' ? 'Ellenőrzés' : 'Feldolgozás';
+      processButton.textContent = report.status === 'Review'
+        ? 'Ellenőrzés'
+        : 'Jóváhagyás';
       processButton.addEventListener('click', () => {
         if (report.status === 'Review') openReportReview(report);
         else startReportExtraction(report, processButton);
       });
       actions.append(status, processButton, previewButton, deleteButton);
     } else {
-      actions.append(status, previewButton, deleteButton);
+      actions.append(status);
+      if (!report.sampleDate && report.status === 'Approved') {
+        const dateButton = document.createElement('button');
+        dateButton.type = 'button';
+        dateButton.className = 'report-preview-btn';
+        dateButton.textContent = 'Mintavételi dátum felismerése';
+        dateButton.addEventListener('click', () => startReportExtraction(report, dateButton));
+        actions.append(dateButton);
+      }
+      actions.append(previewButton, deleteButton);
     }
     header.append(file, actions);
 
@@ -357,6 +368,7 @@ const reviewValuesContainer = document.getElementById('reviewValues');
 const reviewReportName = document.getElementById('reviewReportName');
 const reviewStatus = document.getElementById('reviewStatus');
 const approveValuesButton = document.getElementById('approveValuesButton');
+const cancelReviewButton = document.getElementById('cancelReviewButton');
 const labValuesList = document.getElementById('labValuesList');
 const labValuesEmpty = document.getElementById('labValuesEmpty');
 const labValuesError = document.getElementById('labValuesError');
@@ -460,6 +472,16 @@ async function startReportExtraction(report, button) {
   button.textContent = 'Feldolgozás…';
   try {
     const result = await window.LABORNAPLO_AUTH.extractReportValues(report.reportId);
+    if (report.status === 'Approved' && result.alreadyProcessed) {
+      showToast(result.metadataUpdated
+        ? 'A mintavételi dátum felismerése sikerült.'
+        : 'A dátumot nem sikerült biztosan felismerni. A lelet adatai nem változtak.');
+      reportsLoaded = false;
+      labValuesCache = null;
+      latestLabValuesLoaded = false;
+      await loadReports(true);
+      return;
+    }
     showToast(result.alreadyProcessed ? 'A lelet már fel van dolgozva.' : 'A lelet feldolgozása elkészült.');
     showReportReview(report, result.items || []);
     reportsLoaded = false;
@@ -492,6 +514,18 @@ function parseReferenceRange(value) {
       ? { low: null, high: number, operator: limit[1] }
       : { low: number, high: null, operator: limit[1] };
   }
+  const openLower = text.match(/^(-?\d+(?:[.,]\d+)?)\s*(?:-|–|—)$/);
+  if (openLower) {
+    const low = Number(openLower[1].replace(',', '.'));
+    return Number.isFinite(low) ? { low, high: null, operator: null }
+      : { low: null, high: null, operator: null };
+  }
+  const openUpper = text.match(/^(?:-|–|—)\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (openUpper) {
+    const high = Number(openUpper[1].replace(',', '.'));
+    return Number.isFinite(high) ? { low: null, high, operator: null }
+      : { low: null, high: null, operator: null };
+  }
   const match = text.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|–|—|\bto\b)\s*(-?\d+(?:[.,]\d+)?)/i);
   if (!match) return { low: null, high: null, operator: null };
   const low = Number(match[1].replace(',', '.'));
@@ -501,13 +535,26 @@ function parseReferenceRange(value) {
 }
 
 function isOutsideReference(value, range) {
-  if (value === null || range.operator === null && range.low === null && range.high === null) return null;
+  if (value === null || (range.operator === null && range.low === null && range.high === null)) return null;
   if (range.operator === '<') return value >= range.high;
   if (range.operator === '≤') return value > range.high;
   if (range.operator === '>') return value <= range.low;
   if (range.operator === '≥') return value < range.low;
-  return value < range.low || value > range.high;
+  if (range.low !== null && value < range.low) return true;
+  if (range.high !== null && value > range.high) return true;
+  return false;
 }
+
+cancelReviewButton.addEventListener('click', () => {
+  if (!activeReviewReport) return;
+  reviewPanel.hidden = true;
+  activeReviewReport = null;
+  reviewItems = [];
+  approveValuesButton.disabled = false;
+  reportsLoaded = false;
+  navigate('documents');
+  showToast('Az ellenőrzés megszakítva. A lelet nem lett jóváhagyva.');
+});
 
 approveValuesButton.addEventListener('click', async () => {
   if (!activeReviewReport || !window.LABORNAPLO_AUTH?.approveReportValues) return;
@@ -556,6 +603,119 @@ approveValuesButton.addEventListener('click', async () => {
   }
 });
 
+let labFavoritesCache = null;
+let labFavoritesRequest = null;
+let labFavoritesAvailable = true;
+let labFavoritesWarningShown = false;
+
+function normalizeFavoriteKey(value) {
+  return String(value || '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function getLabFavorites(force = false) {
+  if (labFavoritesRequest) return labFavoritesRequest;
+  if (!force && Array.isArray(labFavoritesCache)) return labFavoritesCache;
+  labFavoritesRequest = window.LABORNAPLO_AUTH.listLabFavorites();
+  try {
+    labFavoritesCache = await labFavoritesRequest;
+    return labFavoritesCache;
+  } finally {
+    labFavoritesRequest = null;
+  }
+}
+
+async function toggleLabFavorite(item, button) {
+  if (!window.LABORNAPLO_AUTH?.saveLabFavorite || !window.LABORNAPLO_AUTH?.deleteLabFavorite) {
+    showToast('A kedvencek szolgáltatás még nem érhető el.');
+    return;
+  }
+  const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
+  const existing = (labFavoritesCache || []).find(favorite => favorite.normalizedName === key);
+  button.disabled = true;
+  try {
+    if (existing) {
+      await window.LABORNAPLO_AUTH.deleteLabFavorite(key);
+      labFavoritesCache = labFavoritesCache.filter(favorite => favorite.normalizedName !== key);
+      showToast('Eltávolítva a kedvencek közül.');
+    } else {
+      const displayName = item.parameterName || item.originalParameterName || 'Laborvizsgálat';
+      await window.LABORNAPLO_AUTH.saveLabFavorite(displayName);
+      labFavoritesCache = [...(labFavoritesCache || []), { normalizedName: key, displayName }];
+      showToast('Hozzáadva a kedvencekhez.');
+    }
+    await loadLabValues(true);
+    latestLabValuesLoaded = false;
+    await loadLatestLabValues(true);
+  } catch (error) {
+    showToast(error?.message || 'A kedvenc módosítása nem sikerült.');
+    button.disabled = false;
+  }
+}
+
+function getLabValueStatus(item) {
+  const numeric = item.valueNumeric === null || item.valueNumeric === undefined || item.valueNumeric === ''
+    ? null : Number(String(item.valueNumeric).replace(',', '.'));
+  if (numeric === null || !Number.isFinite(numeric)) return null;
+
+  const parsedRange = parseReferenceRange(item.referenceRange || '');
+  const low = item.referenceLow ?? parsedRange.low;
+  const high = item.referenceHigh ?? parsedRange.high;
+
+  if (parsedRange.operator === '<') return numeric >= high ? 'high' : 'normal';
+  if (parsedRange.operator === '≤') return numeric > high ? 'high' : 'normal';
+  if (parsedRange.operator === '>') return numeric <= low ? 'low' : 'normal';
+  if (parsedRange.operator === '≥') return numeric < low ? 'low' : 'normal';
+
+  if (low !== null && low !== undefined && numeric < Number(low)) return 'low';
+  if (high !== null && high !== undefined && numeric > Number(high)) return 'high';
+  if ((low !== null && low !== undefined) || (high !== null && high !== undefined)) return 'normal';
+  return null;
+}
+
+function createLabValueCard(item, favoriteKeys) {
+  const card = document.createElement('article');
+  card.className = 'card lab-value-card';
+  const main = document.createElement('div');
+  main.className = 'lab-value-main';
+  const name = document.createElement('div');
+  name.className = 'lab-value-name';
+  name.textContent = item.parameterName || 'Laborvizsgálat';
+  const result = document.createElement('strong');
+  result.className = 'lab-value-result';
+  result.textContent = String(item.valueNumeric ?? item.valueText ?? '—') + (item.unit ? ' ' + item.unit : '');
+  main.append(name, result);
+  const meta = document.createElement('div');
+  meta.className = 'lab-value-meta';
+  if (item.referenceRange) {
+    const reference = document.createElement('span');
+    reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
+    meta.append(reference);
+  }
+  const status = getLabValueStatus(item);
+  if (status) {
+    const flag = document.createElement('span');
+    flag.className = 'lab-value-flag is-' + status;
+    flag.textContent = status === 'low' ? 'Alacsony' : status === 'high' ? 'Magas' : 'Normál';
+    meta.append(flag);
+  }
+  card.append(main, meta);
+  if (labFavoritesAvailable) {
+    const favoriteButton = document.createElement('button');
+    favoriteButton.type = 'button';
+    favoriteButton.className = 'text-btn lab-favorite-toggle';
+    const key = normalizeFavoriteKey(item.parameterName || item.originalParameterName);
+    const isFavorite = favoriteKeys.has(key);
+    favoriteButton.textContent = isFavorite ? '★ Kedvenc' : '☆ Kedvencekhez';
+    favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+    favoriteButton.addEventListener('click', () => toggleLabFavorite(item, favoriteButton));
+    card.append(favoriteButton);
+  }
+  return card;
+}
+
 async function loadLabValues(force = false) {
   if (labValuesLoading) return;
   if (!window.LABORNAPLO_AUTH?.listLabValues) {
@@ -567,40 +727,80 @@ async function loadLabValues(force = false) {
   labValuesError.hidden = true;
   try {
     const items = await getCachedLabValues(force);
-    labValuesList.replaceChildren();
-    labValuesCount.textContent = items.length + ' érték';
-    labValuesEmpty.hidden = items.length > 0;
-    for (const item of items) {
-      const card = document.createElement('article');
-      card.className = 'card lab-value-card';
-      const main = document.createElement('div');
-      main.className = 'lab-value-main';
-      const name = document.createElement('div');
-      name.className = 'lab-value-name';
-      name.textContent = item.parameterName || 'Laborvizsgálat';
-      const result = document.createElement('strong');
-      result.className = 'lab-value-result';
-      result.textContent = String(item.valueNumeric ?? item.valueText ?? '—') + (item.unit ? ' ' + item.unit : '');
-      main.append(name, result);
-      const meta = document.createElement('div');
-      meta.className = 'lab-value-meta';
-      const date = document.createElement('span');
-      date.textContent = 'Mintavétel: ' + formatDate(item.sampleDate);
-      const lab = document.createElement('span');
-      lab.textContent = item.labName || item.originalFileName || 'Laborlelet';
-      meta.append(date, lab);
-      if (item.referenceRange) {
-        const reference = document.createElement('span');
-        reference.textContent = 'Referencia: ' + normalizeReferenceLimit(item.referenceRange);
-        meta.append(reference);
+    let favorites = [];
+    labFavoritesAvailable = false;
+    if (window.LABORNAPLO_AUTH?.listLabFavorites) {
+      try {
+        favorites = await getLabFavorites(force);
+        labFavoritesAvailable = true;
+      } catch (favoriteError) {
+        labFavoritesCache = [];
+        if (!labFavoritesWarningShown) {
+          showToast('A kedvencek még nem érhetők el. Az adatbázis-migráció telepítése szükséges.');
+          labFavoritesWarningShown = true;
+        }
       }
-      const flag = document.createElement('span');
-      flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-      flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-        item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-      meta.append(flag);
-      card.append(main, meta);
-      labValuesList.append(card);
+    }
+    const favoriteKeys = new Set(favorites.map(favorite => favorite.normalizedName));
+    labValuesList.replaceChildren();
+    const groups = new Map();
+    for (const item of items) {
+      const key = item.reportId || item.originalFileName || 'unknown-report';
+      if (!groups.has(key)) groups.set(key, { items: [], sampleDate: item.sampleDate || null });
+      groups.get(key).items.push(item);
+      if (!groups.get(key).sampleDate && item.sampleDate) groups.get(key).sampleDate = item.sampleDate;
+    }
+    const orderedGroups = [...groups.entries()].sort((a, b) =>
+      String(b[1].sampleDate || '').localeCompare(String(a[1].sampleDate || ''))
+    );
+    labValuesCount.textContent = orderedGroups.length + ' lelet · ' + items.length + ' érték · ' + favorites.length + ' kedvenc';
+    labValuesEmpty.hidden = items.length > 0;
+    for (const [, group] of orderedGroups) {
+      const heading = document.createElement('div');
+      heading.className = 'latest-lab-report-heading';
+      const title = document.createElement('strong');
+      title.textContent = group.items[0]?.originalFileName || group.items[0]?.labName || 'Laborlelet';
+      const date = document.createElement('span');
+      date.textContent = 'Mintavétel: ' + formatDate(group.sampleDate);
+      heading.append(title, date);
+      labValuesList.append(heading);
+
+      const matchingFavorites = group.items.filter(item =>
+        favoriteKeys.has(normalizeFavoriteKey(item.parameterName || item.originalParameterName))
+      );
+      const previewItems = favorites.length ? matchingFavorites : group.items;
+      const hiddenItems = favorites.length ? group.items.filter(item => !matchingFavorites.includes(item)) : [];
+      const list = document.createElement('div');
+      list.className = 'lab-report-values';
+      previewItems.forEach(item => list.append(createLabValueCard(item, favoriteKeys)));
+      if (favorites.length && !matchingFavorites.length) {
+        const emptyFavorite = document.createElement('p');
+        emptyFavorite.className = 'small-muted';
+        emptyFavorite.textContent = 'Ebben a leletben nincs megjelölt kedvenc vizsgálat.';
+        list.append(emptyFavorite);
+      }
+      if (hiddenItems.length) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'text-btn lab-report-expand';
+        more.textContent = 'Teljes lelet kibontása (' + hiddenItems.length + ' további érték)';
+        let expanded = false;
+        more.addEventListener('click', () => {
+          expanded = !expanded;
+          if (expanded) {
+            hiddenItems.forEach(item => list.append(createLabValueCard(item, favoriteKeys)));
+            more.textContent = 'Lelet összecsukása';
+          } else {
+            [...list.querySelectorAll('.lab-value-card')].forEach(card => {
+              const cardName = card.querySelector('.lab-value-name')?.textContent || '';
+              if (hiddenItems.some(item => (item.parameterName || 'Laborvizsgálat') === cardName)) card.remove();
+            });
+            more.textContent = 'Teljes lelet kibontása (' + hiddenItems.length + ' további érték)';
+          }
+        });
+        list.append(more);
+      }
+      labValuesList.append(list);
     }
   } catch (error) {
     labValuesError.textContent = error?.message || 'A laboreredmények betöltése nem sikerült.';
@@ -609,7 +809,6 @@ async function loadLabValues(force = false) {
     labValuesLoading = false;
   }
 }
-
 
 const latestLabValuesList = document.getElementById('latestLabValuesList');
 const latestLabValuesEmpty = document.getElementById('latestLabValuesEmpty');
@@ -676,11 +875,13 @@ async function loadLatestLabValues(force = false) {
         reference.textContent = 'Referencia: ' + item.referenceRange;
         meta.append(reference);
       }
-      const flag = document.createElement('span');
-      flag.className = 'lab-value-flag ' + (item.isAbnormal === false ? 'is-normal' : '');
-      flag.textContent = item.isAbnormal === true ? 'Referencia-tartományon kívül' :
-        item.isAbnormal === false ? 'Referencia-tartományon belül' : 'Nincs besorolva';
-      meta.append(flag);
+      const status = getLabValueStatus(item);
+      if (status) {
+        const flag = document.createElement('span');
+        flag.className = 'lab-value-flag is-' + status;
+        flag.textContent = status === 'low' ? 'Alacsony' : status === 'high' ? 'Magas' : 'Normál';
+        meta.append(flag);
+      }
       card.append(main, meta);
       latestLabValuesList.append(card);
     }
@@ -829,6 +1030,10 @@ document.addEventListener('keydown', event => {
     window.addEventListener('labor-naplo-signed-out', () => {
       labValuesCache = null;
       labValuesRequest = null;
+      labFavoritesCache = null;
+      labFavoritesRequest = null;
+      labFavoritesAvailable = true;
+      labFavoritesWarningShown = false;
       latestLabValuesLoaded = false;
       profileLoaded = false;
       profileForm.reset();
