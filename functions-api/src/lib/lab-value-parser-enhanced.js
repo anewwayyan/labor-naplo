@@ -7,6 +7,11 @@ const FIELD_LABEL = /^(?:vizsgálat(?: neve)?|eredmény|eredmeny|mértékegység
 const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|szül|születési|született|cím|lakcím|telefon|fax|lelet|laboratórium|vizsgálati eredmények)\b/i;
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
+function isVersionedTechnicalIdentifierFooter(value) {
+  const match = String(value || '').trim().match(/^(.*?)\\s*\\(\\s*ver\\b.*\\)$/i);
+  return Boolean(match && isNonParameterName(match[1]));
+}
+
 
 const HUNGARIAN_MONTHS = {
   januar: 1, februar: 2, marcius: 3, aprilis: 4, majus: 5, junius: 6,
@@ -406,7 +411,8 @@ function extractLabCandidates(analyzeResult) {
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const text = normalizeParameterName(line && line.content || '');
-      if (!text || REPORT_FOOTER_LINE.test(text)) continue;
+      if (!text || REPORT_FOOTER_LINE.test(text) || isNonParameterName(text) ||
+          isVersionedTechnicalIdentifierFooter(text)) continue;
       const isParameterNameHeader = /^(?:vizsgálat(?:\s+neve)?|test name)$/i.test(text);
       if (isParameterNameHeader) {
         skipMetadataBlock = false;
