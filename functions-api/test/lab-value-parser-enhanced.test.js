@@ -250,6 +250,42 @@ test('normalizes OCR-dropped micro sign for creatinine table unit', () => {
   assert.equal(result[0].unit, 'µmol/L');
 });
 
+test('ignores versioned technical report identifiers on one or multiple pages', () => {
+  const footer = '001027682:E42_20260227-46-116317805-ZxVk2 (ver .: 4)';
+  const cases = [
+    {
+      pages: [{ pageNumber: 1, lines: [
+        { content: 'Glükóz 5,5 mmol/L', boundingRegions: [] },
+        { content: footer, boundingRegions: [] }
+      ] }],
+      expectedNames: ['Glükóz'],
+      expectedValues: ['5,5']
+    },
+    {
+      pages: [
+        { pageNumber: 1, lines: [
+          { content: 'Glükóz 5,5 mmol/L', boundingRegions: [] },
+          { content: footer, boundingRegions: [] }
+        ] },
+        { pageNumber: 2, lines: [
+          { content: 'CRP 2 mg/L', boundingRegions: [] },
+          { content: footer, boundingRegions: [] }
+        ] }
+      ],
+      expectedNames: ['Glükóz', 'CRP'],
+      expectedValues: ['5,5', '2']
+    }
+  ];
+
+  for (const scenario of cases) {
+    const result = extractLabCandidates({ pages: scenario.pages });
+    assert.deepEqual(result.map(item => item.rawParameterName), scenario.expectedNames);
+    assert.deepEqual(result.map(item => item.rawValue), scenario.expectedValues);
+    assert.equal(result.some(item => item.rawParameterName.includes('001027682')), false);
+    assert.equal(result.some(item => item.rawValue === '4'), false);
+  }
+});
+
 test('ignores city and date footer lines', () => {
   const result = extractLabCandidates({
     pages: [{ pageNumber: 1, lines: [
