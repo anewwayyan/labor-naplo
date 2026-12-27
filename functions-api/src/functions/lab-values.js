@@ -10,6 +10,7 @@ const {
   withUserDatabaseContext,
   DatabaseConfigurationError
 } = require('../lib/database');
+const { normalizeParameterName } = require('../lib/parameter-normalizer');
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -155,6 +156,7 @@ app.http('approveReportValues', {
             .input('reportId', sql.UniqueIdentifier, reportId)
             .input('extractedValueId', sql.UniqueIdentifier, item.extractedValueId)
             .input('name', sql.NVarChar(200), item.parameterName)
+            .input('normalizedName', sql.NVarChar(150), normalizeParameterName(item.parameterName))
             .input('numeric', sql.Decimal(18, 6), item.valueNumeric)
             .input('text', sql.NVarChar(200), item.valueText)
             .input('unit', sql.NVarChar(50), item.unit)
@@ -164,12 +166,19 @@ app.http('approveReportValues', {
             .input('abnormal', sql.Bit, item.isAbnormal)
             .query(`
               INSERT INTO dbo.LabValues
-                (TenantId, OwnerUserId, ReportId, ExtractedValueId, OriginalParameterName,
+                (TenantId, OwnerUserId, ReportId, ExtractedValueId, ParameterId, OriginalParameterName,
                  ValueNumeric, ValueText, Unit, ReferenceRange, ReferenceLow, ReferenceHigh, IsAbnormal)
               OUTPUT inserted.LabValueId AS labValueId
-              VALUES
-                (@tenantId, @ownerUserId, @reportId, @extractedValueId, @name,
-                 @numeric, @text, @unit, @range, @low, @high, @abnormal);
+              SELECT @tenantId, @ownerUserId, @reportId, @extractedValueId, matched.ParameterId, @name,
+                @numeric, @text, @unit, @range, @low, @high, @abnormal
+              FROM (SELECT 1 AS singleton) seed
+              OUTER APPLY (
+                SELECT TOP (1) p.ParameterId
+                FROM dbo.LabParameterAliases a
+                INNER JOIN dbo.LabParameters p ON p.ParameterId = a.ParameterId AND p.IsActive = 1
+                WHERE a.NormalizedAlias = @normalizedName
+                ORDER BY a.AliasId
+              ) matched;
             `);
           const labValueId = inserted.recordset[0].labValueId;
           const snapshot = JSON.stringify({ ...item, labValueId });
@@ -229,7 +238,8 @@ app.http('listLabValues', {
           .input('ownerUserId', sql.UniqueIdentifier, user.userId)
           .query(`
             SELECT v.LabValueId AS labValueId, v.ReportId AS reportId,
-              v.OriginalParameterName AS parameterName, v.ValueNumeric AS valueNumeric,
+              COALESCE(p.CanonicalName, v.OriginalParameterName) AS parameterName,
+              v.OriginalParameterName AS originalParameterName, v.ParameterId AS parameterId, v.ValueNumeric AS valueNumeric,
               v.ValueText AS valueText, v.Unit AS unit, v.ReferenceRange AS referenceRange,
               v.ReferenceLow AS referenceLow, v.ReferenceHigh AS referenceHigh,
               v.IsAbnormal AS isAbnormal, r.SampleDate AS sampleDate,
@@ -237,6 +247,7 @@ app.http('listLabValues', {
             FROM dbo.LabValues v
             INNER JOIN dbo.LabReports r
               ON r.ReportId = v.ReportId AND r.TenantId = v.TenantId AND r.OwnerUserId = v.OwnerUserId
+            LEFT JOIN dbo.LabParameters p ON p.ParameterId = v.ParameterId
             WHERE v.TenantId = @tenantId AND v.OwnerUserId = @ownerUserId
               AND v.IsDeleted = 0 AND r.Status = N'Approved'
             ORDER BY r.SampleDate DESC, r.CreatedAt DESC, v.OriginalParameterName;
@@ -248,6 +259,109 @@ app.http('listLabValues', {
       if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
       context.error('Leletke lab values query failed:', error?.code || error?.name || 'UNKNOWN');
       return response(503, 'lab_values_unavailable', 'A laboreredmények jelenleg nem érhetők el.');
+    }
+  }
+});
+
+
+// Per-user favorites are stored independently from the OCR result rows.
+app.http('listLabFavorites', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const result = await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .query(`
+            SELECT NormalizedName AS normalizedName, DisplayName AS displayName
+            FROM dbo.LabParameterFavorites
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+            ORDER BY DisplayName;
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { items: result.recordset || [] } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorites query failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorites_unavailable', 'A kedvencek jelenleg nem érhetők el.');
+    }
+  }
+});
+
+app.http('saveLabFavorite', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const body = await request.json();
+      const displayName = String(body?.parameterName || '').trim();
+      const normalizedName = normalizeParameterName(displayName);
+      if (!displayName || displayName.length > 200 || !normalizedName || normalizedName.length > 150) {
+        return response(400, 'invalid_favorite', 'Érvényes vizsgálatnevet kell megadni.');
+      }
+      await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .input('normalizedName', sql.NVarChar(150), normalizedName)
+          .input('displayName', sql.NVarChar(200), displayName)
+          .query(`
+            UPDATE dbo.LabParameterFavorites
+            SET DisplayName = @displayName, UpdatedAt = SYSUTCDATETIME()
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+              AND NormalizedName = @normalizedName;
+
+            IF @@ROWCOUNT = 0
+              INSERT INTO dbo.LabParameterFavorites (TenantId, OwnerUserId, NormalizedName, DisplayName)
+              VALUES (@tenantId, @ownerUserId, @normalizedName, @displayName);
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { saved: true, normalizedName, displayName } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorite save failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorite_save_failed', 'A kedvenc mentése nem sikerült.');
+    }
+  }
+});
+
+app.http('deleteLabFavorite', {
+  methods: ['DELETE'],
+  authLevel: 'anonymous',
+  route: 'lab-favorites/{parameterKey}',
+  handler: async (request, context) => {
+    try {
+      const user = await authenticateRequest(request);
+      const normalizedName = normalizeParameterName(decodeURIComponent(request.params.parameterKey || ''));
+      if (!normalizedName || normalizedName.length > 150) return response(400, 'invalid_favorite', 'Érvénytelen kedvenc azonosító.');
+      await withUserDatabaseContext(user, async ({ sql, transaction }) =>
+        new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .input('normalizedName', sql.NVarChar(150), normalizedName)
+          .query(`
+            DELETE FROM dbo.LabParameterFavorites
+            WHERE TenantId = @tenantId AND OwnerUserId = @ownerUserId
+              AND NormalizedName = @normalizedName;
+          `)
+      );
+      return { status: 200, headers: { 'Cache-Control': 'private, no-store' },
+        jsonBody: { deleted: true, normalizedName } };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') return response(401, 'unauthorized', 'Érvényes bejelentkezés szükséges.');
+      if (error instanceof AuthConfigurationError || error instanceof DatabaseConfigurationError) return response(503, 'configuration_error', 'A biztonságos API vagy az adatbázis beállítása még nem teljes.');
+      context.error('Leletke favorite delete failed:', error?.code || error?.name || 'UNKNOWN');
+      return response(503, 'favorite_delete_failed', 'A kedvenc eltávolítása nem sikerült.');
     }
   }
 });

@@ -148,3 +148,73 @@ test('does not attach a standalone reference line across page boundaries', () =>
   assert.equal(items.length, 1);
   assert.equal(items[0].referenceRange, null);
 });
+
+
+test('extracts an open-ended lower reference bound from an inline result row', () => {
+  const { parseLabLine } = require('../src/lib/lab-value-parser');
+  const item = parseLabLine('HDL-koleszterin 1,04 mmol/L 1,03 -', 1);
+  assert.equal(item.referenceRange, '1.03 –');
+  assert.equal(item.referenceLow, 1.03);
+  assert.equal(item.referenceHigh, null);
+  assert.equal(item.isAbnormal, false);
+});
+
+test('removes standalone asterisks from units without changing result values', () => {
+  const egfr = parseLabLine('eGFR 63 * mL/min', 1);
+  assert.equal(egfr.rawValue, '63');
+  assert.equal(egfr.parsedNumericValue, 63);
+  assert.equal(egfr.unit, 'ml/min');
+
+  const triglycerides = parseLabLine('Triglicerid 3.11 * mmol/L', 1);
+  assert.equal(triglycerides.rawValue, '3.11');
+  assert.equal(triglycerides.parsedNumericValue, 3.11);
+  assert.equal(triglycerides.unit, 'mmol/L');
+
+  const normal = parseLabLine('Glükóz 5.2 mmol/L', 1);
+  assert.equal(normal.unit, 'mmol/L');
+});
+
+test('normalizes eGFR units with and without the 1.73 m2 body-surface-area suffix', () => {
+  const withSuffix = parseLabLine('eGFR 77 ml/min/1.73 m2', 1);
+  assert.equal(withSuffix.rawValue, '77');
+  assert.equal(withSuffix.unit, 'ml/min');
+
+  const withoutSuffix = parseLabLine('eGFR 63 mL/min', 1);
+  assert.equal(withoutSuffix.rawValue, '63');
+  assert.equal(withoutSuffix.unit, 'ml/min');
+
+  // Do not normalize the same unit text for unrelated laboratory tests.
+  const unrelated = parseLabLine('Másik vizsgálat 63 mL/min', 1);
+  assert.equal(unrelated.unit, 'mL/min');
+});
+
+test('corrects OCR pmol/L to µmol/L only for serum iron', () => {
+  const serumIron = parseLabLine('Szérum vas 18 pmol/L', 1);
+  assert.equal(serumIron.rawValue, '18');
+  assert.equal(serumIron.parsedNumericValue, 18);
+  assert.equal(serumIron.unit, 'µmol/L');
+
+  const ironWithoutSerumPrefix = parseLabLine('Vas 18 pmol/L', 1);
+  assert.equal(ironWithoutSerumPrefix.unit, 'µmol/L');
+
+  // pmol/L is a valid unit for other analytes and must not be rewritten.
+  const unrelated = parseLabLine('Másik vizsgálat 18 pmol/L', 1);
+  assert.equal(unrelated.unit, 'pmol/L');
+
+  // Correctly spelled micro-units remain unchanged.
+  const alreadyCorrect = parseLabLine('Szérum vas 18 µmol/L', 1);
+  assert.equal(alreadyCorrect.unit, 'µmol/L');
+});
+
+test('rejects OCR-split address, telephone and report identifier fragments as analyte names', () => {
+  const { isNonParameterName } = require('../src/lib/lab-value-parser');
+
+  assert.equal(parseLabLine('(1183 Budapest, Thököly út 3', 1), null);
+  assert.equal(parseLabLine('.Tel . 297-12-10 Fax 29', 1), null);
+  assert.equal(parseLabLine('001027682:E42_20260227-46-116317805-ZxVk2 4', 1), null);
+
+  assert.equal(isNonParameterName('(1183 Budapest, Thököly út'), true);
+  assert.equal(isNonParameterName('.Tel .'), true);
+  assert.equal(isNonParameterName('001027682:E42_20260227-46-116317805-ZxVk2'), true);
+  assert.equal(parseLabLine('Triglicerid 3.11 mmol/L', 1).rawParameterName, 'Triglicerid');
+});

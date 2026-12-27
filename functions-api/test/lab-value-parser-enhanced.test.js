@@ -4,6 +4,38 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { extractLabCandidates } = require('../src/lib/lab-value-parser-enhanced');
 
+test('removes trailing unselected OCR markers from plain-text parameter names', () => {
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [
+      { content: 'Glükóz :unselected' },
+      { content: 'Eredmény: 5,5 mmol/L' }
+    ] }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Glükóz');
+  assert.equal(result[0].rawValue, '5,5');
+  assert.equal(result[0].unit, 'mmol/L');
+});
+
+test('removes trailing unselected OCR markers from table parameter names', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'Eredmény' },
+    { rowIndex: 0, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 1, columnIndex: 0, content: 'Fehérvérsejt szám :unselected' },
+    { rowIndex: 1, columnIndex: 1, content: '8,90' },
+    { rowIndex: 1, columnIndex: 2, content: 'G/L' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'Fehérvérsejt szám');
+  assert.equal(result[0].rawValue, '8,90');
+  assert.equal(result[0].unit, 'G/L');
+});
+
 test('extracts structured results from separate OCR lines', () => {
   const lines = [
     'Glükóz', 'Eredmény: 5,5 mmol/L', 'Referencia: 3,9-5,6 mmol/L',
@@ -23,6 +55,35 @@ test('extracts structured results from separate OCR lines', () => {
   assert.deepEqual(result.map(x => x.isAbnormal), [false, false, true, false, false]);
   assert.deepEqual(result.map(x => x.referenceLow), [3.9, null, null, 0.4, 120]);
   assert.deepEqual(result.map(x => x.referenceHigh), [5.6, 5.2, 5, 4, null]);
+});
+
+
+test('recognizes reference headers with and without a hyphen or space', () => {
+  const makeTable = header => {
+    const cell = (rowIndex, columnIndex, content) => ({ rowIndex, columnIndex, content });
+    return { boundingRegions: [{ pageNumber: 1 }], cells: [
+      cell(0, 0, 'Vizsgálat'), cell(0, 1, 'Eredmény'),
+      cell(0, 2, 'Mértékegység'), cell(0, 3, header),
+      cell(1, 0, 'Glükóz'), cell(1, 1, '5,5'),
+      cell(1, 2, 'mmol/L'), cell(1, 3, '3,9–5,6')
+    ] };
+  };
+  for (const header of ['Referencia-tartomány', 'Referenciatartomány', 'Referencia tartomány']) {
+    const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [] }], tables: [makeTable(header)] });
+    assert.equal(result.length, 1, header);
+    assert.equal(result[0].referenceRange, '3,9–5,6', header);
+    assert.equal(result[0].referenceLow, 3.9, header);
+    assert.equal(result[0].referenceHigh, 5.6, header);
+  }
+});
+
+test('recognizes a detached Referenciatartomány OCR line', () => {
+  const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [
+    { content: 'Glükóz 5,5 mmol/L' },
+    { content: 'Referenciatartomány: 3,9–5,6 mmol/L' }
+  ] }] });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].referenceRange, '3,9–5,6');
 });
 
 test('ignores report headings and metadata', () => {
@@ -189,6 +250,42 @@ test('normalizes OCR-dropped micro sign for creatinine table unit', () => {
   assert.equal(result[0].unit, 'µmol/L');
 });
 
+test('ignores versioned technical report identifiers on one or multiple pages', () => {
+  const footer = '001027682:E42_20260227-46-116317805-ZxVk2 (ver .: 4)';
+  const cases = [
+    {
+      pages: [{ pageNumber: 1, lines: [
+        { content: 'Glükóz 5,5 mmol/L', boundingRegions: [] },
+        { content: footer, boundingRegions: [] }
+      ] }],
+      expectedNames: ['Glükóz'],
+      expectedValues: ['5,5']
+    },
+    {
+      pages: [
+        { pageNumber: 1, lines: [
+          { content: 'Glükóz 5,5 mmol/L', boundingRegions: [] },
+          { content: footer, boundingRegions: [] }
+        ] },
+        { pageNumber: 2, lines: [
+          { content: 'CRP 2 mg/L', boundingRegions: [] },
+          { content: footer, boundingRegions: [] }
+        ] }
+      ],
+      expectedNames: ['Glükóz', 'CRP'],
+      expectedValues: ['5,5', '2']
+    }
+  ];
+
+  for (const scenario of cases) {
+    const result = extractLabCandidates({ pages: scenario.pages });
+    assert.deepEqual(result.map(item => item.rawParameterName), scenario.expectedNames);
+    assert.deepEqual(result.map(item => item.rawValue), scenario.expectedValues);
+    assert.equal(result.some(item => item.rawParameterName.includes('001027682')), false);
+    assert.equal(result.some(item => item.rawValue === '4'), false);
+  }
+});
+
 test('ignores city and date footer lines', () => {
   const result = extractLabCandidates({
     pages: [{ pageNumber: 1, lines: [
@@ -242,4 +339,187 @@ test('prefers the structured eGFR table result over its duplicate OCR text line'
   assert.equal(result[0].rawValue, '63');
   assert.equal(result[0].unit, 'mL/min');
   assert.equal(result[0].referenceRange, '90');
+});
+
+
+test('extracts one-sided open reference intervals without inventing a missing bound', () => {
+  const cells = [
+    { rowIndex: 0, columnIndex: 0, content: 'Vizsgálat' },
+    { rowIndex: 0, columnIndex: 1, content: 'Eredmény' },
+    { rowIndex: 0, columnIndex: 2, content: 'Egység' },
+    { rowIndex: 0, columnIndex: 3, content: 'Referencia' },
+    { rowIndex: 1, columnIndex: 0, content: 'HDL-koleszterin' },
+    { rowIndex: 1, columnIndex: 1, content: '1,04' },
+    { rowIndex: 1, columnIndex: 2, content: 'mmol/L' },
+    { rowIndex: 1, columnIndex: 3, content: '1,03 -' },
+    { rowIndex: 2, columnIndex: 0, content: 'eGFR' },
+    { rowIndex: 2, columnIndex: 1, content: '78' },
+    { rowIndex: 2, columnIndex: 2, content: 'mL/min' },
+    { rowIndex: 2, columnIndex: 3, content: '90 -' }
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+  assert.equal(result.length, 2);
+  assert.equal(result[0].referenceLow, 1.03);
+  assert.equal(result[0].referenceHigh, null);
+  assert.equal(result[0].isAbnormal, false);
+  assert.equal(result[1].referenceLow, 90);
+  assert.equal(result[1].referenceHigh, null);
+  assert.equal(result[1].isAbnormal, true);
+});
+
+test('does not mix an abnormal-status cell into the reference interval', () => {
+  const cell = (rowIndex, columnIndex, content) => ({
+    rowIndex, columnIndex, content,
+    boundingRegions: [{ pageNumber: 1 }]
+  });
+  const cells = [
+    cell(0, 2, 'Vizsgálat'),
+    cell(0, 3, 'Eredmény'),
+    cell(0, 4, 'Minősítés'),
+    cell(0, 5, 'Referenciatartomány'),
+    cell(1, 2, 'EGFR-EPI'),
+    cell(1, 3, '77'),
+    cell(1, 4, 'alacsony'),
+    cell(1, 5, '> 90 ml/min/1.73 m2'),
+    cell(1, 6, 'VALIDÁLT')
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ rowCount: 2, columnCount: 7, boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].rawParameterName, 'eGFR-EPI');
+  assert.equal(result[0].parsedNumericValue, 77);
+  assert.equal(result[0].referenceRange, '>90');
+  assert.equal(result[0].referenceLow, 90);
+  assert.equal(result[0].referenceHigh, null);
+  assert.equal(result[0].isAbnormal, true);
+});
+
+test('reassembles reference intervals split across adjacent OCR table cells', () => {
+  const cell = (rowIndex, columnIndex, content) => ({
+    rowIndex, columnIndex, content,
+    boundingRegions: [{ pageNumber: 1 }]
+  });
+  const cells = [
+    cell(0, 0, 'Vizsgálat'), cell(0, 1, 'Mért érték'), cell(0, 2, 'Egység'),
+    cell(0, 5, 'Referencia-tartomány'), cell(0, 6, 'Kód'), cell(0, 7, 'Pont'),
+    cell(1, 0, '- Fehérvérsejt szám'), cell(1, 1, '8.90'), cell(1, 2, 'G/L'),
+    cell(1, 3, '4.50'), cell(1, 4, '-\n:unselected:'), cell(1, 5, '11.00'),
+    cell(1, 6, '28014'), cell(1, 7, '150'),
+    cell(2, 0, '- Lymphocyta %'), cell(2, 1, '44.80'), cell(2, 2, '%'),
+    cell(2, 3, '20.00'), cell(2, 4, '-\n:unselected:'), cell(2, 5, '40.00'),
+    cell(3, 0, '- Hemoglobin'), cell(3, 1, '166.0'), cell(3, 2, 'g/L'),
+    cell(3, 3, '130.0'), cell(3, 4, '-'), cell(3, 5, '165.0'),
+    cell(4, 0, 'GPT (ALAT)'), cell(4, 1, '77'), cell(4, 2, 'U/L'),
+    cell(4, 3, '5'), cell(4, 4, '-'), cell(4, 5, '45')
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: [] }],
+    tables: [{ rowCount: 5, columnCount: 8, boundingRegions: [{ pageNumber: 1 }], cells }]
+  });
+
+  assert.deepEqual(result.map(item => item.referenceRange), ['4.50–11.00', '20.00–40.00', '130.0–165.0', '5–45']);
+  assert.deepEqual(result.map(item => item.referenceLow), [4.5, 20, 130, 5]);
+  assert.deepEqual(result.map(item => item.referenceHigh), [11, 40, 165, 45]);
+  assert.deepEqual(result.map(item => item.isAbnormal), [false, true, true, true]);
+});
+
+test('does not infer a sample date from an identifier or report issue footer', () => {
+  const { extractSampleDate } = require('../src/lib/lab-value-parser-enhanced');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: '20250108-137' },
+    { content: 'Budapest, 2025. 01. 08.' }
+  ] }] }), null);
+});
+
+test('extracts a sample date only when it is associated with a sample-collection label', () => {
+  const { extractSampleDate } = require('../src/lib/lab-value-parser-enhanced');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Lelet kiállításának dátuma: 2026. december 11.' },
+    { content: 'Mintavétel: 2026. december 10.' }
+  ] }] }), '2026-12-10');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Mintavétel dátuma' },
+    { content: '2026. 12. 17. 08:42' }
+  ] }] }), '2026-12-17');
+  assert.equal(extractSampleDate({ pages: [{ lines: [
+    { content: 'Lelet dátuma: 2026.12.10.' }
+  ] }] }), null);
+});
+
+
+test('filters addresses, phone numbers, document labels and technical identifiers as parameter names', () => {
+  const invalidNames = [
+    '1183 Budapest, Thököly út',
+    '1045 Budapest IV., Virág utca',
+    '+36 1 234 5678',
+    'Generálás időpontja',
+    'Létrehozás dátuma',
+    'Kiadás időpontja',
+    '(NNGYK',
+    '001027682:E42 20260227-46-116317805-ZxVk',
+    '001027682_E42_20260227_46_116317805_ZxVk'
+  ];
+  for (const name of invalidNames) {
+    const lines = [
+      { content: name },
+      { content: 'Eredmény: 12 mmol/L' }
+    ];
+    const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines }] });
+    assert.equal(result.length, 0, `Unexpected candidate from metadata: ${name}`);
+  }
+});
+
+test('skips address and phone metadata blocks in the real OCR line order', () => {
+  const lines = [
+    'Vizsgálat neve',
+    'Cím',
+    'Eredmény',
+    '1183',
+    'Mértékegység',
+    'Budapest Thököly út 3',
+    'Referencia-tartomány',
+    'Vizsgálat neve',
+    'Lakcím',
+    'Eredmény',
+    '1045',
+    'Mértékegység',
+    'Budapest IV. Virág utca',
+    'Referencia-tartomány',
+    'Vizsgálat neve',
+    '(telefon) +36',
+    'Eredmény',
+    '1',
+    'Mértékegység',
+    '297 12 10/146',
+    'Vizsgálat neve',
+    '(telefon)',
+    'Eredmény',
+    '20',
+    'Mértékegység',
+    '482 34 25',
+    'Vizsgálat neve',
+    '001027682:E42_20260227-46-116317805-ZxVk2',
+    'Eredmény',
+    'Mértékegység',
+    '4'
+  ];
+  const result = extractLabCandidates({
+    pages: [{ pageNumber: 1, lines: lines.map(content => ({ content, boundingRegions: [] })) }]
+  });
+  assert.deepEqual(result, []);
+});
+
+test('keeps genuine parameter names containing digits or punctuation', () => {
+  const result = extractLabCandidates({ pages: [{ pageNumber: 1, lines: [
+    { content: '25-OH D-vitamin 32 ng/mL' },
+    { content: 'HbA1c 5.4 %' },
+    { content: 'T3 1.2 nmol/L' }
+  ] }] });
+  assert.deepEqual(result.map(item => item.rawParameterName), ['25-OH D-vitamin', 'HbA1c', 'T3']);
 });

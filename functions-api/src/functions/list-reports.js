@@ -34,23 +34,44 @@ app.http('listReports', {
           .input('tenantId', sql.UniqueIdentifier, user.tenantId)
           .input('ownerUserId', sql.UniqueIdentifier, user.userId);
 
-        return query.query(`
-          SELECT
-            ReportId AS reportId,
-            LabName AS labName,
-            SampleDate AS sampleDate,
-            OriginalFileName AS originalFileName,
-            ContentType AS contentType,
-            FileSizeBytes AS fileSizeBytes,
-            Status AS status,
-            CreatedAt AS createdAt,
-            UpdatedAt AS updatedAt
-          FROM dbo.LabReports
-          WHERE TenantId = @tenantId
-            AND OwnerUserId = @ownerUserId
-            AND Status <> N'DeletePending'
-          ORDER BY CreatedAt DESC;
+        // Repair legacy reports that already have OCR rows but were left in Draft.
+        // Such reports must appear in the approval queue, not as date-recognition tasks.
+        await query.query(`
+          UPDATE r
+          SET Status = N'Review', UpdatedAt = SYSUTCDATETIME()
+          FROM dbo.LabReports r
+          WHERE r.TenantId = @tenantId
+            AND r.OwnerUserId = @ownerUserId
+            AND r.Status = N'Draft'
+            AND EXISTS (
+              SELECT 1
+              FROM dbo.ExtractedLabValues e
+              WHERE e.ReportId = r.ReportId
+                AND e.TenantId = r.TenantId
+                AND e.OwnerUserId = r.OwnerUserId
+            );
         `);
+
+        return new sql.Request(transaction)
+          .input('tenantId', sql.UniqueIdentifier, user.tenantId)
+          .input('ownerUserId', sql.UniqueIdentifier, user.userId)
+          .query(`
+            SELECT
+              ReportId AS reportId,
+              LabName AS labName,
+              SampleDate AS sampleDate,
+              OriginalFileName AS originalFileName,
+              ContentType AS contentType,
+              FileSizeBytes AS fileSizeBytes,
+              Status AS status,
+              CreatedAt AS createdAt,
+              UpdatedAt AS updatedAt
+            FROM dbo.LabReports
+            WHERE TenantId = @tenantId
+              AND OwnerUserId = @ownerUserId
+              AND Status <> N'DeletePending'
+            ORDER BY CreatedAt DESC;
+          `);
       });
 
       const reports = (result.recordset || []).map((report) => ({
