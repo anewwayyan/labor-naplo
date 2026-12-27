@@ -8,7 +8,7 @@ const METADATA_LINE = /^(?:oldal|page|dátum|date|azonosító|taj|szül|szület�
 const REPORT_FOOTER_LINE = /^(?:budapest|[\p{L}][\p{L} .'-]{1,60}),?\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?$/iu;
 
 function isVersionedTechnicalIdentifierFooter(value) {
-  const match = String(value || '').trim().match(/^(.*?)\\s*\\(\\s*ver\\b.*\\)$/i);
+  const match = String(value || '').trim().match(/^(.*?)\s*\(\s*ver\b.*\)$/i);
   return Boolean(match && isNonParameterName(match[1]));
 }
 
