@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'functions-api/**'
+      - 'database/**/*.sql'
       - '.github/workflows/validate-functions-api.yml'
       - '.github/workflows/deploy-functions-api.yml'
 
