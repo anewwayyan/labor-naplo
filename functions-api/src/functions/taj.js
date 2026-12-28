@@ -76,10 +76,6 @@ function validateTaj(value) {
   return digits;
 }
 
-function maskTaj(value) {
-  return value ? `***-***-${value.slice(-3)}` : null;
-}
-
 function handleCommonError(error, context, operation) {
   if (error instanceof UnauthorizedError || error?.code === 'UNAUTHORIZED') {
     return response(401, { error: 'unauthorized', message: 'Érvényes bejelentkezés szükséges.' });
@@ -121,7 +117,7 @@ app.http('getTaj', {
       const row = result.recordset?.[0] || null;
       const value = decryptTaj(row);
       return response(200, {
-        tajMasked: maskTaj(value),
+        tajNumber: value,
         tajChangeCount: row?.tajChangeCount || 0,
         tajCanChange: (row?.tajChangeCount || 0) < MAX_CHANGES
       });
@@ -156,7 +152,7 @@ app.http('saveTaj', {
         const row = existing.recordset?.[0] || null;
         const currentValue = decryptTaj(row);
         if (currentValue === tajNumber) {
-          return { saved: true, unchanged: true, tajMasked: maskTaj(currentValue), tajChangeCount: row.tajChangeCount };
+          return { saved: true, unchanged: true, tajNumber: currentValue, tajChangeCount: row.tajChangeCount };
         }
         if ((row?.tajChangeCount || 0) >= MAX_CHANGES) {
           return { saved: false, limitReached: true };
@@ -195,7 +191,7 @@ app.http('saveTaj', {
       return response(200, {
         saved: true,
         unchanged: result.unchanged === true,
-        tajMasked: result.tajMasked || maskTaj(tajNumber),
+        tajNumber: result.tajNumber || tajNumber,
         tajChangeCount: result.tajChangeCount,
         tajCanChange: result.tajChangeCount < MAX_CHANGES
       });
