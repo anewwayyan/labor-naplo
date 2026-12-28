@@ -1042,8 +1042,8 @@ document.addEventListener('keydown', event => {
     }
 
     function formatTajInput(value) {
-      const digits = value.replace(/\\D/g, '').slice(0, 9);
-      return digits.replace(/^(\\d{3})(\\d{0,3})(\\d{0,3})$/, (_, a, b, c) =>
+      const digits = value.replace(/\D/g, '').slice(0, 9);
+      return digits.replace(/^(\d{3})(\d{0,3})(\d{0,3})$/, (_, a, b, c) =>
         [a, b, c].filter(Boolean).join('-'));
     }
 
