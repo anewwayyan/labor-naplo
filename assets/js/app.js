@@ -1027,6 +1027,97 @@ document.addEventListener('keydown', event => {
       }
     });
 
+    // TAJ data is handled separately from the editable profile fields.
+    const tajForm = document.getElementById('tajForm');
+    const tajInput = document.getElementById('tajNumberInput');
+    const tajStatus = document.getElementById('tajStatus');
+    const saveTajButton = document.getElementById('saveTajButton');
+    let tajLoaded = false;
+    let tajSaving = false;
+    let tajChangeCount = 0;
+
+    function setTajStatus(message, state = '') {
+      tajStatus.textContent = message;
+      tajStatus.dataset.state = state;
+    }
+
+    function formatTajInput(value) {
+      const digits = value.replace(/\D/g, '').slice(0, 9);
+      return digits.replace(/^(\d{3})(\d{0,3})(\d{0,3})$/, (_, a, b, c) =>
+        [a, b, c].filter(Boolean).join('-'));
+    }
+
+    tajInput.addEventListener('input', () => {
+      const position = tajInput.selectionStart;
+      tajInput.value = formatTajInput(tajInput.value);
+      if (position !== null) tajInput.setSelectionRange(tajInput.value.length, tajInput.value.length);
+    });
+
+    async function loadTaj() {
+      if (typeof window.laborNaploApiRequest !== 'function') {
+        setTajStatus('A biztonságos kapcsolat még nem áll készen.', 'error');
+        return;
+      }
+      saveTajButton.disabled = true;
+      setTajStatus('TAJ-adat betöltése…');
+      try {
+        const response = await window.laborNaploApiRequest('/api/profile/taj', { method: 'GET' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'A TAJ-adat betöltése nem sikerült.');
+        tajChangeCount = data.tajChangeCount || 0;
+        tajLoaded = true;
+        tajInput.value = data.tajNumber
+          ? formatTajInput(data.tajNumber)
+          : '';
+        if (data.tajNumber) {
+          setTajStatus(data.tajCanChange
+            ? 'A mentett TAJ-szám látható fent. Még egyszer módosíthatod.'
+            : 'A mentett TAJ-szám látható fent. A módosítási lehetőség elfogyott.');
+        } else {
+          setTajStatus('Még nem adtál meg TAJ-számot. Az első mentés után egyszer módosíthatod.');
+        }
+        tajInput.readOnly = !data.tajCanChange && Boolean(data.tajNumber);
+        saveTajButton.disabled = !data.tajCanChange;
+      } catch (error) {
+        setTajStatus(error.message || 'A TAJ-adat jelenleg nem érhető el.', 'error');
+      }
+    }
+
+    tajForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (tajSaving || !tajLoaded || !tajInput.value.trim()) {
+        if (!tajInput.value.trim()) setTajStatus('Add meg a 9 számjegyű TAJ-számot.', 'error');
+        return;
+      }
+      tajSaving = true;
+      saveTajButton.disabled = true;
+      saveTajButton.textContent = 'Mentés…';
+      setTajStatus('Titkosított mentés folyamatban…');
+      try {
+        const response = await window.laborNaploApiRequest('/api/profile/taj', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tajNumber: tajInput.value })
+        });
+        const data = await response.json();
+        if (!response.ok || data.saved !== true) throw new Error(data.message || 'A TAJ-szám mentése nem sikerült.');
+        tajChangeCount = data.tajChangeCount;
+        tajInput.value = formatTajInput(data.tajNumber || tajInput.value);
+        tajInput.readOnly = !data.tajCanChange;
+        saveTajButton.disabled = !data.tajCanChange;
+        setTajStatus(data.tajCanChange
+          ? 'A TAJ-szám mentve. A teljes szám látható a mezőben; még egyszer módosíthatod.'
+          : 'A TAJ-szám mentve. A teljes szám látható a mezőben; a módosítási lehetőség elfogyott.', 'success');
+        showToast('A TAJ-szám mentése sikerült.');
+      } catch (error) {
+        setTajStatus(error.message || 'A TAJ-szám mentése nem sikerült.', 'error');
+        saveTajButton.disabled = false;
+      } finally {
+        tajSaving = false;
+        saveTajButton.textContent = 'TAJ-szám mentése';
+      }
+    });
+
     window.addEventListener('labor-naplo-signed-out', () => {
       labValuesCache = null;
       labValuesRequest = null;
@@ -1036,6 +1127,12 @@ document.addEventListener('keydown', event => {
       labFavoritesWarningShown = false;
       latestLabValuesLoaded = false;
       profileLoaded = false;
+      tajLoaded = false;
+      tajChangeCount = 0;
+      tajForm.reset();
+      tajInput.readOnly = false;
+      saveTajButton.disabled = true;
+      setTajStatus('');
       profileForm.reset();
       renderGreeting(null);
       saveProfileButton.disabled = true;
@@ -1047,6 +1144,7 @@ document.addEventListener('keydown', event => {
     window.addEventListener('labor-naplo-authenticated', () => {
       // Reports load independently in the background and never delay the dashboard.
       loadReports(true);
+      loadTaj();
       window.LABORNAPLO_AUTH.getBootstrap().then(data => {
         if (!data || !data.profile || !Array.isArray(data.labValues)) {
           throw new Error('A kezdőoldal szerverválasza hiányos.');

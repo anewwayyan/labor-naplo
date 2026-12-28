@@ -152,6 +152,17 @@
               <button class="primary-btn" id="saveProfileButton" type="submit" disabled>Mentés</button>
             </div>
           </form>
+          <section class="card content-card profile-form taj-card" aria-labelledby="tajHeading">
+            <div class="profile-section-head"><div><h2 id="tajHeading">TAJ-szám</h2><p class="small-muted">A TAJ-számod titkosítva kerül tárolásra. A mentést követően még egyszer módosíthatod.</p></div></div>
+            <form id="tajForm" novalidate>
+              <label class="profile-input" for="tajNumberInput"><span>TAJ-szám</span><input id="tajNumberInput" name="tajNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="000-000-000" aria-describedby="tajHelp"></label>
+              <small class="small-muted" id="tajHelp">A teljes TAJ-szám csak a saját, bejelentkezett profilodban jelenik meg; az adatbázisban titkosítva tároljuk.</small>
+              <div class="profile-actions">
+                <p class="profile-status" id="tajStatus" role="status" aria-live="polite">TAJ-adat betöltése…</p>
+                <button class="primary-btn" id="saveTajButton" type="submit" disabled>TAJ-szám mentése</button>
+              </div>
+            </form>
+          </section>
           <div class="card content-card profile-coming">
             <h2>További egészségügyi adatok</h2>
             <p class="small-muted">Az egészségügyi előzmények, gyógyszerek és allergiák rögzítése külön fejlesztési lépésben érkezik. Ezeket a részeket addig nem lehet szerkeszteni.</p>
