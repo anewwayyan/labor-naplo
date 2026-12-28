@@ -854,3 +854,56 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
 .lab-favorite-toggle, .lab-report-expand { justify-self: start; margin-top: 8px; font-size: 12px; font-weight: 700; }
 .lab-favorite-toggle[aria-pressed="true"] { color: var(--primary-dark); }
 .lab-report-expand { padding: 6px 0; }
+
+
+/* Clear, generously sized navigation icons on desktop and mobile */
+.nav button .nav-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #64796d;
+  background: #f0f3eb;
+}
+.nav button.active .nav-icon {
+  color: #236b56;
+  background: #dce9dc;
+}
+.nav-svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.mobile-nav button {
+  min-width: 0;
+  min-height: 66px;
+  align-content: center;
+  gap: 5px;
+  padding: 5px 1px 3px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+.mobile-nav .nav-icon {
+  width: 38px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #f1f3eb;
+  color: #65796d;
+}
+.mobile-nav button.active .nav-icon {
+  color: #236b56;
+  background: #e2ecdf;
+}
+.mobile-nav .nav-svg {
+  width: 26px;
+  height: 26px;
+}
+@media (max-width: 380px) {
+  .mobile-nav button { font-size: 9.5px; }
+  .mobile-nav .nav-svg { width: 24px; height: 24px; }
+}
