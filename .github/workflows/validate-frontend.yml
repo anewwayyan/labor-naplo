@@ -1,3 +1,4 @@
+
 name: Validate Leletke frontend
 
 on:
@@ -7,6 +8,7 @@ on:
     paths:
       - 'assets/js/**'
       - 'scripts/**'
+      - 'database/catalog/**'
       - 'package.json'
       - 'index.html'
       - '.github/workflows/validate-frontend.yml'
@@ -37,3 +39,6 @@ jobs:
           node --check assets/js/auth.js
           node --check assets/js/auth-config.js
           node --check scripts/msal-entry.js
+
+      - name: Validate laboratory parameter catalog
+        run: node database/catalog/validate-catalog.js
