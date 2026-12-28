@@ -4,6 +4,7 @@
 require('./functions/health');
 require('./functions/me');
 require('./functions/profile');
+require('./functions/taj');
 require('./functions/bootstrap');
 require('./functions/health-records');
 require('./functions/db-check');
