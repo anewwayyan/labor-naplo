@@ -907,3 +907,21 @@ h2 { font-size: 18px; letter-spacing: -.55px; }
   .mobile-nav button { font-size: 9.5px; }
   .mobile-nav .nav-svg { width: 24px; height: 24px; }
 }
+
+
+/* Keep the mobile navigation clear of the phone's bottom edge. */
+@media (max-width: 760px) {
+  .mobile-nav {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    border-radius: 16px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav button {
+    width: 100%;
+    justify-items: center;
+    text-align: center;
+  }
+}
