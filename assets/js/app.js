@@ -1076,7 +1076,7 @@ document.addEventListener('keydown', event => {
         } else {
           setTajStatus('Még nem adtál meg TAJ-számot. Az első mentés után egyszer módosíthatod.');
         }
-        tajInput.disabled = !data.tajCanChange && Boolean(data.tajNumber);
+        tajInput.readOnly = !data.tajCanChange && Boolean(data.tajNumber);
         saveTajButton.disabled = !data.tajCanChange;
       } catch (error) {
         setTajStatus(error.message || 'A TAJ-adat jelenleg nem érhető el.', 'error');
@@ -1103,7 +1103,7 @@ document.addEventListener('keydown', event => {
         if (!response.ok || data.saved !== true) throw new Error(data.message || 'A TAJ-szám mentése nem sikerült.');
         tajChangeCount = data.tajChangeCount;
         tajInput.value = formatTajInput(data.tajNumber || tajInput.value);
-        tajInput.disabled = !data.tajCanChange;
+        tajInput.readOnly = !data.tajCanChange;
         saveTajButton.disabled = !data.tajCanChange;
         setTajStatus(data.tajCanChange
           ? 'A TAJ-szám mentve. A teljes szám látható a mezőben; még egyszer módosíthatod.'
@@ -1130,7 +1130,7 @@ document.addEventListener('keydown', event => {
       tajLoaded = false;
       tajChangeCount = 0;
       tajForm.reset();
-      tajInput.disabled = false;
+      tajInput.readOnly = false;
       saveTajButton.disabled = true;
       setTajStatus('');
       profileForm.reset();
