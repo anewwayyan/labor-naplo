@@ -1066,15 +1066,17 @@ document.addEventListener('keydown', event => {
         if (!response.ok) throw new Error(data.message || 'A TAJ-adat betöltése nem sikerült.');
         tajChangeCount = data.tajChangeCount || 0;
         tajLoaded = true;
-        tajInput.value = '';
-        if (data.tajMasked) {
+        tajInput.value = data.tajNumber
+          ? formatTajInput(data.tajNumber)
+          : '';
+        if (data.tajNumber) {
           setTajStatus(data.tajCanChange
-            ? `Mentett TAJ-szám: ${data.tajMasked}. Még egyszer módosíthatod.`
-            : `Mentett TAJ-szám: ${data.tajMasked}. A módosítási lehetőség elfogyott.`);
+            ? 'A mentett TAJ-szám látható fent. Még egyszer módosíthatod.'
+            : 'A mentett TAJ-szám látható fent. A módosítási lehetőség elfogyott.');
         } else {
           setTajStatus('Még nem adtál meg TAJ-számot. Az első mentés után egyszer módosíthatod.');
         }
-        tajInput.disabled = !data.tajCanChange && Boolean(data.tajMasked);
+        tajInput.disabled = !data.tajCanChange && Boolean(data.tajNumber);
         saveTajButton.disabled = !data.tajCanChange;
       } catch (error) {
         setTajStatus(error.message || 'A TAJ-adat jelenleg nem érhető el.', 'error');
@@ -1100,12 +1102,12 @@ document.addEventListener('keydown', event => {
         const data = await response.json();
         if (!response.ok || data.saved !== true) throw new Error(data.message || 'A TAJ-szám mentése nem sikerült.');
         tajChangeCount = data.tajChangeCount;
-        tajInput.value = '';
+        tajInput.value = formatTajInput(data.tajNumber || tajInput.value);
         tajInput.disabled = !data.tajCanChange;
         saveTajButton.disabled = !data.tajCanChange;
         setTajStatus(data.tajCanChange
-          ? `A TAJ-szám mentve: ${data.tajMasked}. Még egyszer módosíthatod.`
-          : `A TAJ-szám mentve: ${data.tajMasked}. A módosítási lehetőség elfogyott.`, 'success');
+          ? 'A TAJ-szám mentve. A teljes szám látható a mezőben; még egyszer módosíthatod.'
+          : 'A TAJ-szám mentve. A teljes szám látható a mezőben; a módosítási lehetőség elfogyott.', 'success');
         showToast('A TAJ-szám mentése sikerült.');
       } catch (error) {
         setTajStatus(error.message || 'A TAJ-szám mentése nem sikerült.', 'error');
