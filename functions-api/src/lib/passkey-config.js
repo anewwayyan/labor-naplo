@@ -7,7 +7,7 @@ function getWebAuthnConfig() {
 
   if (
     !rpID || rpID.includes('://') || rpID.includes('/') ||
-    !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(rpID) ||
+    rpID.length > 253 || !rpID.split('.').every((label) => label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)) ||
     !rpName || rpName.length > 64
   ) {
     const error = new Error('WEBAUTHN_RP_ID and WEBAUTHN_RP_NAME must be configured correctly.');
