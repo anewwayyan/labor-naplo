@@ -56,11 +56,19 @@ These scripts target the Azure SQL database `labor-naplo-db` on
     cross the passkey table's RLS boundary for this exact lookup only. Review
     and run this migration manually; it does not create sessions or enable
     passkey sign-in by itself.
+12. Run `010_create_app_sessions.sql` after migration 009. It creates opaque,
+    revocable seven-day application sessions and a database-backed IP hash
+    rate limiter for unauthenticated passkey attempts. The API role receives
+    EXECUTE on narrowly scoped owner-executed procedures only; it receives no
+    direct access to the session or rate-limit tables. Review and run this
+    migration manually before testing passkey sign-in.
 
 For the Functions API, configure `WEBAUTHN_RP_ID=leletke.hu`,
 `WEBAUTHN_RP_NAME=Leletke`, and
 `WEBAUTHN_ORIGIN=https://leletke.hu` in the Function App settings before
-enabling the registration UI. The origin must exactly match the browser origin.
+enabling the registration UI. The origin must exactly match the browser origin. The standalone API should be
+served through `https://api.leletke.hu`; the passkey session cookie is host-only
+for that API host and is sent by the SPA using credentialed CORS requests.
 
 ## Security notes
 
