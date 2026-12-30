@@ -6,6 +6,10 @@ const { withSystemDatabaseContext } = require('./database');
 const SESSION_COOKIE_NAME = '__Host-leletke_session';
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const TRUSTED_APP_ORIGIN = 'https://leletke.hu';
+const TRUSTED_APP_ORIGINS = new Set([
+  TRUSTED_APP_ORIGIN,
+  'https://www.leletke.hu'
+]);
 const SESSION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 function hashValue(value) {
@@ -30,7 +34,8 @@ function getCookie(request, name = SESSION_COOKIE_NAME) {
 }
 
 function hasTrustedOrigin(request) {
-  return request?.headers?.get?.('origin') === TRUSTED_APP_ORIGIN;
+  const origin = request?.headers?.get?.('origin');
+  return typeof origin === 'string' && TRUSTED_APP_ORIGINS.has(origin);
 }
 
 function requiresOriginCheck(request) {
