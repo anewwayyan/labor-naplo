@@ -308,3 +308,31 @@ body:has(#authScreen:not([hidden])) {
     bottom: 6%;
   }
 }
+
+
+/* Passkey-first sign-in and account security controls. */
+.auth-login-fallback {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  border-radius: 14px;
+}
+.auth-login-btn { margin-bottom: 0; }
+.passkey-management { margin-top: 20px; }
+.passkey-management .profile-input { margin-top: 16px; }
+.passkey-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.passkey-actions .primary-btn { min-height: 42px; }
+.passkey-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.passkey-status[data-state="error"] { color: #a13a32; }
+.passkey-status[data-state="success"] { color: #28775b; }
+.passkey-list { display: grid; gap: 9px; margin: 16px 0 0; padding: 0; list-style: none; }
+.passkey-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+.passkey-item-details { display: grid; gap: 4px; min-width: 0; }
+.passkey-item-details span { overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
+.passkey-item-details small, .passkey-empty { color: var(--muted); font-size: 11px; }
+.passkey-remove { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; background: #fff; color: var(--text); font-size: 11px; font-weight: 650; }
+.passkey-remove:disabled { opacity: .6; }
+@media (max-width: 480px) {
+  .passkey-actions { align-items: stretch; flex-direction: column; }
+  .passkey-actions .primary-btn { width: 100%; }
+}
