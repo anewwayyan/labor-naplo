@@ -12,6 +12,8 @@ const logoutButton = document.getElementById('logoutButton');
 const authSetupNote = document.getElementById('authSetupNote');
 const authError = document.getElementById('authError');
 const authUserEmail = document.getElementById('authUserEmail');
+const passkeyLoginButton = document.getElementById('passkeyLoginButton');
+
 const authAvatar = document.getElementById('authAvatar');
 
 function showAuthError(message) {
@@ -25,6 +27,337 @@ function clearAuthError() {
   authError.textContent = '';
   authError.hidden = true;
 }
+
+function base64UrlToBuffer(value) {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function bufferToBase64Url(value) {
+  const bytes = new Uint8Array(value);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function toPublicKeyRequestOptions(options) {
+  return {
+    ...options,
+    challenge: base64UrlToBuffer(options.challenge),
+    allowCredentials: (options.allowCredentials || []).map(item => ({
+      ...item,
+      id: base64UrlToBuffer(item.id)
+    }))
+  };
+}
+
+function toPublicKeyCreationOptions(options) {
+  return {
+    ...options,
+    challenge: base64UrlToBuffer(options.challenge),
+    user: { ...options.user, id: base64UrlToBuffer(options.user.id) },
+    excludeCredentials: (options.excludeCredentials || []).map(item => ({
+      ...item,
+      id: base64UrlToBuffer(item.id)
+    }))
+  };
+}
+
+function serializePasskeyCredential(credential, registration = false) {
+  const response = credential.response;
+  const serializedResponse = {
+    clientDataJSON: bufferToBase64Url(response.clientDataJSON)
+  };
+  if (registration) {
+    serializedResponse.attestationObject = bufferToBase64Url(response.attestationObject);
+    if (typeof response.getTransports === 'function') {
+      serializedResponse.transports = response.getTransports();
+    }
+  } else {
+    serializedResponse.authenticatorData = bufferToBase64Url(response.authenticatorData);
+    serializedResponse.signature = bufferToBase64Url(response.signature);
+    serializedResponse.userHandle = response.userHandle
+      ? bufferToBase64Url(response.userHandle)
+      : null;
+  }
+
+  return {
+    id: credential.id,
+    rawId: bufferToBase64Url(credential.rawId),
+    type: credential.type,
+    response: serializedResponse,
+    clientExtensionResults: credential.getClientExtensionResults?.() || {},
+    authenticatorAttachment: credential.authenticatorAttachment || null
+  };
+}
+
+async function readApiJson(response, fallbackMessage) {
+  let result = {};
+  try { result = await response.json(); } catch { /* use the fallback below */ }
+  if (!response.ok) {
+    throw new Error(result.message || fallbackMessage);
+  }
+  return result;
+}
+
+function installPasskeyApiClient() {
+  const request = async (url, options = {}) => {
+    const headers = new Headers(options.headers || {});
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+    const apiUrl = new URL(url, AUTH_CONFIG.apiBaseUrl).toString();
+    return fetch(apiUrl, {
+      ...options,
+      headers,
+      cache: 'no-store',
+      credentials: 'include'
+    });
+  };
+
+  window.laborNaploApiRequest = request;
+
+  async function callLabApi(path, options = {}) {
+    const response = await request(path, options);
+    return readApiJson(response, 'A laboradatok feldolgozása nem sikerült.');
+  }
+
+  async function listHealthRecords(path) {
+    const result = await callLabApi(path, { method: 'GET' });
+    if (!Array.isArray(result.items)) throw new Error('Az API válaszának formátuma nem megfelelő.');
+    return result.items;
+  }
+
+  window.LABORNAPLO_AUTH = {
+    async listReports() {
+      const result = await readApiJson(await request('/api/reports'), 'A leletek betöltése nem sikerült.');
+      if (!Array.isArray(result.reports)) throw new Error('A szerver válasza nem tartalmaz érvényes leletlistát.');
+      return result.reports;
+    },
+    async getReportPdf(reportId) {
+      if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) {
+        throw new Error('Érvénytelen leletazonosító.');
+      }
+      const response = await request('/api/reports/' + encodeURIComponent(reportId) + '/pdf', {
+        headers: { Accept: 'application/pdf' }
+      });
+      if (!response.ok) {
+        const error = await readApiJson(response, 'A PDF megnyitása nem sikerült.');
+        throw new Error(error.message || 'A PDF megnyitása nem sikerült.');
+      }
+      const blob = await response.blob();
+      if (blob.type !== 'application/pdf' || blob.size === 0 || blob.size > 20 * 1024 * 1024) {
+        throw new Error('A szerver nem érvényes PDF-dokumentumot küldött.');
+      }
+      return blob;
+    },
+    async deleteReport(reportId) {
+      if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) {
+        throw new Error('Érvénytelen leletazonosító.');
+      }
+      const result = await readApiJson(await request('/api/reports/' + encodeURIComponent(reportId), {
+        method: 'DELETE'
+      }), 'A lelet törlése nem sikerült.');
+      if (result.deleted !== true) throw new Error('A szerver nem igazolta a lelet törlését.');
+      return result;
+    },
+    async uploadPdf(file) {
+      if (!(file instanceof File)) throw new Error('Nem sikerült beolvasni a kiválasztott fájlt.');
+      const result = await readApiJson(await request('/api/reports', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/pdf',
+          'X-File-Name': encodeURIComponent(file.name)
+        },
+        body: file
+      }), 'A feltöltés nem sikerült.');
+      if (result.uploaded !== true || !result.report?.reportId) {
+        throw new Error('A szerver válasza nem igazolta a feltöltés sikerét.');
+      }
+      return result;
+    },
+    async getBootstrap() {
+      const result = await callLabApi('/api/bootstrap', { method: 'GET' });
+      if (!result.profile || !Array.isArray(result.labValues)) {
+        throw new Error('A kezdőoldal adatai nem megfelelő formátumban érkeztek.');
+      }
+      return result;
+    },
+    listMedications: () => listHealthRecords('/api/medications'),
+    listAllergies: () => listHealthRecords('/api/allergies'),
+    async extractReportValues(reportId) {
+      if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) {
+        throw new Error('Érvénytelen leletazonosító.');
+      }
+      return callLabApi('/api/reports/' + encodeURIComponent(reportId) + '/extract', { method: 'POST' });
+    },
+    async listExtractedReportValues(reportId) {
+      if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) {
+        throw new Error('Érvénytelen leletazonosító.');
+      }
+      const result = await callLabApi('/api/reports/' + encodeURIComponent(reportId) + '/values');
+      if (!Array.isArray(result.items)) throw new Error('A szerver nem érvényes értéklistát adott.');
+      return result.items;
+    },
+    async approveReportValues(reportId, values) {
+      if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId) || !Array.isArray(values)) {
+        throw new Error('Érvénytelen mentési kérés.');
+      }
+      return callLabApi('/api/reports/' + encodeURIComponent(reportId) + '/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values })
+      });
+    },
+    async listLabValues() {
+      const result = await callLabApi('/api/lab-values');
+      if (!Array.isArray(result.items)) throw new Error('A szerver nem érvényes laboreredmény-listát adott.');
+      return result.items;
+    },
+    async listLabFavorites() {
+      const result = await callLabApi('/api/lab-favorites');
+      if (!Array.isArray(result.items)) throw new Error('A szerver nem érvényes kedvenclistát adott.');
+      return result.items;
+    },
+    async saveLabFavorite(parameterName) {
+      if (typeof parameterName !== 'string' || !parameterName.trim() || parameterName.length > 200) {
+        throw new Error('Érvénytelen vizsgálatnév.');
+      }
+      return callLabApi('/api/lab-favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parameterName })
+      });
+    },
+    async deleteLabFavorite(normalizedName) {
+      if (typeof normalizedName !== 'string' || !normalizedName.trim() || normalizedName.length > 150) {
+        throw new Error('Érvénytelen kedvencazonosító.');
+      }
+      return callLabApi('/api/lab-favorites/' + encodeURIComponent(normalizedName), { method: 'DELETE' });
+    },
+    async listPasskeys() {
+      const result = await readApiJson(await request('/api/passkeys'), 'A passkey-ek betöltése nem sikerült.');
+      return Array.isArray(result.passkeys) ? result.passkeys : [];
+    },
+    async deletePasskey(id) {
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Érvénytelen passkey-azonosító.');
+      return readApiJson(await request('/api/passkeys/' + encodeURIComponent(id), { method: 'DELETE' }), 'A passkey törlése nem sikerült.');
+    }
+  };
+
+  setupPasskeyManagement();
+}
+
+function setupPasskeyManagement() {
+  const section = document.getElementById('passkeyManagement');
+  const registerButton = document.getElementById('registerPasskeyButton');
+  const status = document.getElementById('passkeyStatus');
+  const list = document.getElementById('passkeyList');
+  const nameInput = document.getElementById('passkeyNameInput');
+  if (!section || !registerButton || !status || !list) return;
+
+  section.hidden = false;
+  const supported = Boolean(window.PublicKeyCredential && navigator.credentials);
+  registerButton.disabled = !supported;
+  if (!supported) {
+    status.textContent = 'Ezen az eszközön a passkey nem támogatott. Az e-mailes belépés továbbra is használható.';
+    return;
+  }
+
+  const setStatus = (message, isError = false) => {
+    status.textContent = message;
+    status.dataset.state = isError ? 'error' : 'success';
+  };
+
+  const refreshList = async () => {
+    try {
+      const passkeys = await window.LABORNAPLO_AUTH.listPasskeys();
+      list.replaceChildren();
+      if (!passkeys.length) {
+        const empty = document.createElement('li');
+        empty.className = 'passkey-empty';
+        empty.textContent = 'Még nincs regisztrált passkey ehhez a fiókhoz.';
+        list.append(empty);
+        return;
+      }
+      for (const item of passkeys) {
+        const row = document.createElement('li');
+        row.className = 'passkey-item';
+        const label = document.createElement('span');
+        label.textContent = item.displayName || (item.deviceType === 'multiDevice' ? 'Szinkronizált passkey' : 'Eszköz passkey');
+        const date = document.createElement('small');
+        date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleDateString('hu-HU') : '';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'passkey-remove';
+        remove.textContent = 'Törlés';
+        remove.addEventListener('click', async () => {
+          remove.disabled = true;
+          try {
+            await window.LABORNAPLO_AUTH.deletePasskey(item.id);
+            setStatus('A passkey törölve.');
+            await refreshList();
+          } catch (error) {
+            setStatus(error.message || 'A passkey törlése nem sikerült.', true);
+            remove.disabled = false;
+          }
+        });
+        const details = document.createElement('div');
+        details.className = 'passkey-item-details';
+        details.append(label, date);
+        row.append(details, remove);
+        list.append(row);
+      }
+    } catch (error) {
+      setStatus(error.message || 'A passkey-ek betöltése nem sikerült.', true);
+    }
+  };
+
+  if (!registerButton.dataset.bound) {
+    registerButton.dataset.bound = 'true';
+    registerButton.addEventListener('click', async () => {
+      registerButton.disabled = true;
+      setStatus('Passkey létrehozása…');
+      try {
+        const optionsResponse = await window.laborNaploApiRequest('/api/passkeys/register/options', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        const options = await readApiJson(optionsResponse, 'A passkey-regisztráció indítása nem sikerült.');
+        const credential = await navigator.credentials.create({
+          publicKey: toPublicKeyCreationOptions(options)
+        });
+        if (!credential) throw new Error('A passkey létrehozása megszakadt.');
+        const verifyResponse = await window.laborNaploApiRequest('/api/passkeys/register/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            response: serializePasskeyCredential(credential, true),
+            displayName: nameInput?.value.trim() || null
+          })
+        });
+        const result = await readApiJson(verifyResponse, 'A passkey mentése nem sikerült.');
+        if (result.registered !== true) throw new Error('A szerver nem igazolta a passkey mentését.');
+        if (nameInput) nameInput.value = '';
+        setStatus('A passkey sikeresen hozzáadva ehhez a fiókhoz.');
+        await refreshList();
+      } catch (error) {
+        const message = error?.name === 'NotAllowedError'
+          ? 'A passkey létrehozása megszakadt vagy lejárt. Próbáld újra.'
+          : (error.message || 'A passkey létrehozása nem sikerült.');
+        setStatus(message, true);
+      } finally {
+        registerButton.disabled = false;
+      }
+    });
+  }
+
+  refreshList();
+}
+
 
 // Log only non-sensitive MSAL diagnostics. Never log tokens, authorization
 // codes, account identifiers, email addresses, or complete redirect URLs.
@@ -77,6 +410,77 @@ async function startAuthentication() {
 
   authSetupNote.hidden = true;
   loginButton.hidden = false;
+  if (passkeyLoginButton) {
+    passkeyLoginButton.hidden = !(window.PublicKeyCredential && navigator.credentials);
+  }
+
+  // Restore a valid seven-day passkey session before initializing Entra.
+  // This keeps passkey sign-in independent from the Microsoft OTP session.
+  try {
+    const sessionResponse = await fetch(new URL('/api/me', AUTH_CONFIG.apiBaseUrl), {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'include',
+      headers: { Accept: 'application/json' }
+    });
+    if (sessionResponse.ok) {
+      const session = await sessionResponse.json();
+      if (session.authenticated === true) {
+        installPasskeyApiClient();
+        showSignedIn({ username: 'Passkeykel bejelentkezve' });
+        if (loginButton) loginButton.hidden = false;
+        window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
+        return;
+      }
+    }
+  } catch (error) {
+    logAuthDiagnostic('passkey-session-restore-unavailable', error);
+  }
+
+  if (passkeyLoginButton && !passkeyLoginButton.dataset.bound) {
+    passkeyLoginButton.dataset.bound = 'true';
+    passkeyLoginButton.addEventListener('click', async () => {
+      clearAuthError();
+      passkeyLoginButton.disabled = true;
+      passkeyLoginButton.textContent = 'Passkey ellenőrzése…';
+      try {
+        const optionsResponse = await fetch(new URL('/api/passkeys/authenticate/options', AUTH_CONFIG.apiBaseUrl), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: '{}',
+          cache: 'no-store',
+          credentials: 'include'
+        });
+        const optionsResult = await readApiJson(optionsResponse, 'A passkey-belépés indítása nem sikerült.');
+        const credential = await navigator.credentials.get({
+          publicKey: toPublicKeyRequestOptions(optionsResult.options)
+        });
+        if (!credential) throw new Error('A passkey-belépés megszakadt.');
+        const verifyResponse = await fetch(new URL('/api/passkeys/authenticate/verify', AUTH_CONFIG.apiBaseUrl), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            challengeId: optionsResult.challengeId,
+            response: serializePasskeyCredential(credential, false)
+          }),
+          cache: 'no-store',
+          credentials: 'include'
+        });
+        const verified = await readApiJson(verifyResponse, 'A passkey ellenőrzése nem sikerült.');
+        if (verified.authenticated !== true || verified.method !== 'passkey') {
+          throw new Error('A szerver nem igazolta a passkey-belépést.');
+        }
+        window.location.reload();
+      } catch (error) {
+        const message = error?.name === 'NotAllowedError'
+          ? 'A passkey-belépés megszakadt vagy lejárt. Próbáld újra, vagy lépj be e-maillel.'
+          : (error.message || 'A passkey-belépés nem sikerült. Használd az e-mailes belépést.');
+        showAuthError(message);
+        passkeyLoginButton.disabled = false;
+        passkeyLoginButton.textContent = 'Belépés passkeyjel';
+      }
+    });
+  }
   loginButton.disabled = true;
   loginButton.textContent = 'Bejelentkezés betöltése…';
 
@@ -503,7 +907,7 @@ console.log('Leletke token fejléc:', {
           ...options,
           headers,
           cache: 'no-store',
-          credentials: 'omit'
+          credentials: 'include'
         });
       };
 
@@ -601,6 +1005,7 @@ console.log('Leletke token fejléc:', {
       });
 
       showSignedIn(currentAccount);
+      setupPasskeyManagement();
       window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
       logAuthDiagnostic('authentication-complete');
     }
@@ -636,6 +1041,11 @@ console.log('Leletke token fejléc:', {
     logoutButton.addEventListener('click', async () => {
       logoutButton.disabled = true;
       try {
+        await fetch(new URL('/api/auth/logout', AUTH_CONFIG.apiBaseUrl), {
+          method: 'POST',
+          credentials: 'include',
+          cache: 'no-store'
+        });
         await msalInstance.logoutRedirect({
           account: msalInstance.getActiveAccount(),
           postLogoutRedirectUri
