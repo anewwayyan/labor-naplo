@@ -221,3 +221,31 @@
     0 30px 85px rgba(30, 75, 52, .19),
     0 5px 18px rgba(30, 75, 52, .08);
 }
+
+
+/* Extend the login backdrop into the iPhone safe areas and browser chrome. */
+html {
+  min-height: 100%;
+  background: #dcecdf;
+}
+body:has(#authScreen:not([hidden])) {
+  min-height: 100%;
+  background: #dcecdf;
+}
+.app {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.auth-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding-top: calc(clamp(24px, 5vh, 52px) + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(clamp(24px, 5vh, 52px) + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 480px) {
+  .auth-screen {
+    padding-top: calc(22px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+}
