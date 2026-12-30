@@ -130,6 +130,22 @@ function installPasskeyApiClient() {
     return result.items;
   }
 
+  const passkeyLogoutButton = document.getElementById('logoutButton');
+  if (passkeyLogoutButton && !passkeyLogoutButton.dataset.passkeyBound) {
+    passkeyLogoutButton.dataset.passkeyBound = 'true';
+    passkeyLogoutButton.addEventListener('click', async () => {
+      passkeyLogoutButton.disabled = true;
+      try {
+        const response = await request('/api/auth/logout', { method: 'POST' });
+        await readApiJson(response, 'A kijelentkezés nem sikerült.');
+        window.location.reload();
+      } catch (error) {
+        showAuthError(error.message || 'A kijelentkezés nem sikerült. Próbáld újra.');
+        passkeyLogoutButton.disabled = false;
+      }
+    });
+  }
+
   window.LABORNAPLO_AUTH = {
     async listReports() {
       const result = await readApiJson(await request('/api/reports'), 'A leletek betöltése nem sikerült.');
