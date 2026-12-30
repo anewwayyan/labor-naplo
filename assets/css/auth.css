@@ -98,3 +98,91 @@
   .auth-card { padding: 31px 23px; border-radius: 22px; }
   .auth-card h1 { font-size: 27px; }
 }
+
+
+/* Login refresh: welcoming headline, soft botanical green background and security mark. */
+.auth-screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100svh;
+  padding: clamp(24px, 5vh, 52px) 18px;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(183, 232, 211, .68), transparent 31rem),
+    radial-gradient(ellipse at 92% 78%, rgba(205, 239, 222, .72), transparent 29rem),
+    linear-gradient(145deg, #f1faf5 0%, #e8f5ed 48%, #f5faf5 100%);
+}
+.auth-screen::before,
+.auth-screen::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 68% 32% 65% 35% / 48% 55% 45% 52%;
+  background: linear-gradient(145deg, rgba(151, 224, 194, .24), rgba(191, 237, 215, .08));
+}
+.auth-screen::before {
+  width: 310px;
+  height: 210px;
+  top: 8%;
+  left: -175px;
+  transform: rotate(-24deg);
+}
+.auth-screen::after {
+  width: 360px;
+  height: 235px;
+  right: -210px;
+  bottom: 8%;
+  transform: rotate(28deg);
+}
+.auth-card {
+  position: relative;
+  width: min(100%, 500px);
+  padding: clamp(30px, 5vw, 44px);
+  background: rgba(255, 255, 252, .94);
+  border: 1px solid rgba(255, 255, 255, .9);
+  border-radius: 28px;
+  box-shadow: 0 24px 70px rgba(38, 91, 67, .13);
+  backdrop-filter: blur(12px);
+}
+.auth-brand { margin-bottom: 34px; }
+.auth-card h1 {
+  margin: 0;
+  color: #173c30;
+  font-size: clamp(30px, 6vw, 38px);
+  letter-spacing: -1.5px;
+  line-height: 1.15;
+}
+.auth-description {
+  max-width: 390px;
+  margin: 16px auto 25px;
+  color: #718078;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.auth-login-btn {
+  min-height: 56px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.auth-security {
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 20px;
+  color: #64776d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.auth-security-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: #16866b;
+  filter: drop-shadow(0 2px 3px rgba(22, 134, 107, .12));
+}
+@media (max-width: 480px) {
+  .auth-screen { padding: 22px 15px; }
+  .auth-card { padding: 32px 23px; border-radius: 25px; }
+  .auth-brand { margin-bottom: 30px; }
+  .auth-description { font-size: 14px; }
+}
