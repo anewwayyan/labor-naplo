@@ -60,6 +60,10 @@ jobs:
           node --check src/lib/passkey-config.js
           node --check src/lib/sessions.js
 
+      - name: Run API unit tests
+        working-directory: functions-api
+        run: npm test
+
       - name: Sign in to Azure with OIDC
         uses: azure/login@v3
         with:
