@@ -249,3 +249,62 @@ body:has(#authScreen:not([hidden])) {
     padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* Organic login backdrop: asymmetrical washes and fine flowing linework. */
+.auth-screen {
+  background-color: #dcecdf;
+  background-image:
+    linear-gradient(121deg, transparent 0 17%, rgba(255,255,255,.32) 17.12%, transparent 17.35% 100%),
+    linear-gradient(154deg, transparent 0 66%, rgba(74,139,105,.16) 66.12%, transparent 66.38% 100%),
+    linear-gradient(32deg, transparent 0 73%, rgba(255,255,255,.38) 73.12%, transparent 73.38% 100%),
+    radial-gradient(ellipse at 13% 22%, rgba(116,190,151,.55), transparent 34rem),
+    radial-gradient(ellipse at 89% 76%, rgba(176,207,135,.48), transparent 31rem),
+    linear-gradient(135deg, #d5eadb 0%, #e2f0df 46%, #d2e8df 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, auto, auto, 100% 100%;
+}
+.auth-screen::before {
+  width: clamp(230px, 42vw, 390px);
+  height: clamp(170px, 30vw, 280px);
+  top: 4%;
+  left: clamp(-190px, -15vw, -95px);
+  transform: rotate(-31deg) skewX(-9deg);
+  border-radius: 58% 42% 72% 28% / 39% 61% 39% 61%;
+  background:
+    linear-gradient(118deg, transparent 38%, rgba(255,255,255,.44) 38.3%, transparent 38.8%),
+    linear-gradient(145deg, rgba(91,166,127,.32), rgba(148,204,165,.10));
+}
+.auth-screen::after {
+  width: clamp(260px, 48vw, 440px);
+  height: clamp(190px, 34vw, 300px);
+  right: clamp(-230px, -18vw, -110px);
+  bottom: 3%;
+  transform: rotate(23deg) skewY(-8deg);
+  border-radius: 31% 69% 43% 57% / 58% 35% 65% 42%;
+  background:
+    linear-gradient(151deg, transparent 44%, rgba(255,255,255,.48) 44.3%, transparent 44.8%),
+    linear-gradient(145deg, rgba(91,166,127,.29), rgba(148,204,165,.10));
+}
+@media (max-width: 600px) {
+  .auth-screen {
+    background-image:
+      linear-gradient(122deg, transparent 0 13%, rgba(255,255,255,.40) 13.2%, transparent 13.55% 100%),
+      linear-gradient(153deg, transparent 0 71%, rgba(74,139,105,.18) 71.2%, transparent 71.55% 100%),
+      radial-gradient(ellipse at 8% 18%, rgba(116,190,151,.56), transparent 19rem),
+      radial-gradient(ellipse at 94% 82%, rgba(176,207,135,.50), transparent 20rem),
+      linear-gradient(135deg, #d5eadb 0%, #e2f0df 46%, #d2e8df 100%);
+  }
+  .auth-screen::before {
+    width: 245px;
+    height: 185px;
+    top: 7%;
+    left: -145px;
+  }
+  .auth-screen::after {
+    width: 275px;
+    height: 205px;
+    right: -165px;
+    bottom: 6%;
+  }
+}
