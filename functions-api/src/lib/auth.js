@@ -1,6 +1,7 @@
 'use strict';
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const { getAppSession, getCookie, hasTrustedOrigin, requiresOriginCheck } = require('./sessions');
 
 class UnauthorizedError extends Error {
   constructor(reason = 'TOKEN_REJECTED') {
@@ -134,44 +135,67 @@ function getBearerToken(request) {
     '';
   const match = /^Bearer\s+([^\s]+)$/i.exec(header);
 
-  if (!match) {
-    throw new UnauthorizedError('MISSING_BEARER_TOKEN');
-  }
-
-  return match[1];
+  return match ? match[1] : null;
 }
 
 async function authenticateRequest(request) {
   const token = getBearerToken(request);
-  const context = await getValidationContext();
 
-  let payload;
-  try {
-    const { jwtVerify } = await import('jose');
-    ({ payload } = await jwtVerify(token, context.jwks, {
-      algorithms: ['RS256'],
-      issuer: context.issuer,
-      audience: context.apiClientId,
-      clockTolerance: 5
-    }));
-  } catch {
-    throw new UnauthorizedError('JWT_VERIFICATION_FAILED');
+  // Keep the existing Entra External ID bearer flow unchanged. A supplied but
+  // invalid bearer token must never silently fall back to a browser session.
+  if (token) {
+    const context = await getValidationContext();
+
+    let payload;
+    try {
+      const { jwtVerify } = await import('jose');
+      ({ payload } = await jwtVerify(token, context.jwks, {
+        algorithms: ['RS256'],
+        issuer: context.issuer,
+        audience: context.apiClientId,
+        clockTolerance: 5
+      }));
+    } catch {
+      throw new UnauthorizedError('JWT_VERIFICATION_FAILED');
+    }
+
+    const tenantId = String(payload.tid || '').toLowerCase();
+    const callingClientId = String(payload.azp || payload.appid || '').toLowerCase();
+    const scopes = typeof payload.scp === 'string' ? payload.scp.split(/\\s+/) : [];
+    const userId = typeof payload.oid === 'string' ? payload.oid.toLowerCase() : '';
+
+    if (tenantId !== context.tenantId) throw new UnauthorizedError('TENANT_ID_MISMATCH');
+    if (callingClientId !== context.spaClientId) throw new UnauthorizedError('CALLING_CLIENT_MISMATCH');
+    if (!scopes.includes(context.requiredScope)) throw new UnauthorizedError('REQUIRED_SCOPE_MISSING');
+    if (!GUID_RE.test(userId)) throw new UnauthorizedError('USER_OBJECT_ID_MISSING_OR_INVALID');
+
+    return {
+      userId,
+      tenantId: context.tenantId,
+      scopes,
+      authMethod: 'entra'
+    };
   }
 
-  const tenantId = String(payload.tid || '').toLowerCase();
-  const callingClientId = String(payload.azp || payload.appid || '').toLowerCase();
-  const scopes = typeof payload.scp === 'string' ? payload.scp.split(/\s+/) : [];
-  const userId = typeof payload.oid === 'string' ? payload.oid.toLowerCase() : '';
+  // Passkey sessions use an opaque, random token stored only in a Secure,
+  // HttpOnly, host-only cookie. Only its SHA-256 hash is stored in SQL.
+  const sessionToken = getCookie(request);
+  if (!sessionToken) throw new UnauthorizedError('MISSING_BEARER_TOKEN');
 
-  if (tenantId !== context.tenantId) throw new UnauthorizedError('TENANT_ID_MISMATCH');
-  if (callingClientId !== context.spaClientId) throw new UnauthorizedError('CALLING_CLIENT_MISMATCH');
-  if (!scopes.includes(context.requiredScope)) throw new UnauthorizedError('REQUIRED_SCOPE_MISSING');
-  if (!GUID_RE.test(userId)) throw new UnauthorizedError('USER_OBJECT_ID_MISSING_OR_INVALID');
+  if (requiresOriginCheck(request) && !hasTrustedOrigin(request)) {
+    throw new UnauthorizedError('SESSION_ORIGIN_MISMATCH');
+  }
+
+  const user = await getAppSession(sessionToken);
+  if (!user || !GUID_RE.test(user.userId) || !GUID_RE.test(user.tenantId)) {
+    throw new UnauthorizedError('SESSION_REJECTED');
+  }
 
   return {
-    userId,
-    tenantId: context.tenantId,
-    scopes
+    userId: user.userId,
+    tenantId: user.tenantId,
+    scopes: [],
+    authMethod: 'passkey'
   };
 }
 
