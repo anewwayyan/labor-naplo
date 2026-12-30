@@ -53,10 +53,16 @@ jobs:
           node --check src/functions/extract-report-values.js
           node --check src/functions/lab-values.js
           node --check src/functions/passkeys.js
+          node --check src/functions/passkey-authentication.js
           node --check src/lib/lab-value-parser.js
           node --check src/lib/auth.js
           node --check src/lib/database.js
           node --check src/lib/passkey-config.js
+          node --check src/lib/sessions.js
+
+      - name: Run API unit tests
+        working-directory: functions-api
+        run: npm test
 
       - name: Sign in to Azure with OIDC
         uses: azure/login@v3

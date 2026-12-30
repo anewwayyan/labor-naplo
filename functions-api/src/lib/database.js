@@ -76,6 +76,43 @@ function createPoolConfig() {
 }
 
 /**
+ * Execute a narrowly scoped operation that must run before a user identity is
+ * known (passkey lookup, challenge storage, or opaque session lookup). Access
+ * to unscoped tables is restricted to owner-executed stored procedures.
+ */
+async function withSystemDatabaseContext(operation) {
+  if (typeof operation !== 'function') {
+    throw new TypeError('A database operation is required.');
+  }
+
+  const pool = new sql.ConnectionPool(createPoolConfig());
+  pool.on('error', (error) => {
+    logDatabaseError('system pool error', error);
+  });
+
+  let result;
+  let operationError;
+  try {
+    await pool.connect();
+    result = await operation({ sql, pool });
+  } catch (error) {
+    operationError = error;
+  } finally {
+    try {
+      await pool.close();
+    } catch (closeError) {
+      logDatabaseError('system pool close failed', closeError);
+    }
+  }
+
+  if (operationError) {
+    logDatabaseError('system operation failed', operationError);
+    throw operationError;
+  }
+  return result;
+}
+
+/**
  * Execute one logical database operation under the authenticated user's RLS
  * context. The caller must pass the identity returned by authenticateRequest.
  *
@@ -156,6 +193,7 @@ async function withUserDatabaseContext(user, operation) {
 }
 
 module.exports = {
+  withSystemDatabaseContext,
   withUserDatabaseContext,
   DatabaseConfigurationError
 };

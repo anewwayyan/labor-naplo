@@ -16,3 +16,4 @@ require('./functions/get-report-pdf');
 require('./functions/extract-report-values');
 require('./functions/lab-values');
 require('./functions/passkeys');
+require('./functions/passkey-authentication');
