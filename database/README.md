@@ -18,14 +18,30 @@ These scripts target the Azure SQL database `labor-naplo-db` on
 4. Confirm the schema exists, then run `002_enable_row_level_security.sql`.
    This second migration creates the application role, grants the minimum
    table permissions and enables the RLS policy.
-6. Call the authenticated endpoint
+5. Call the authenticated endpoint
    `GET /api/db-check` with a valid LaborNapló API access token. A successful
    response confirms that the Function App connected using managed identity,
    set its read-only session context and queried only the reports visible to
    that user under RLS.
-
-7. Run `003_create_user_profiles.sql` after the existing schema and RLS migrations. It creates the per-user profile root and the health-background collections (`HealthConditions`, `MedicalEvents`, `Medications`, `Allergies`) with a dedicated RLS policy. This migration is also manual; review it before execution and do not put real health data into test records.
-8. Run `005_create_lab_parameter_favorites.sql` after `002_enable_row_level_security.sql` and `003_create_user_profiles.sql`. It creates the per-user favorites table, grants only the required favorites operations, and adds the tenant-owner predicate to the existing `LabOwnerIsolation` policy. This migration is manual and does not modify existing lab results.
+6. Run `003_create_user_profiles.sql` after the existing schema and RLS
+   migrations. It creates the per-user profile root and the health-background
+   collections (`HealthConditions`, `MedicalEvents`, `Medications`,
+   `Allergies`) with a dedicated RLS policy. This migration is manual; review
+   it before execution and do not put real health data into test records.
+7. Run `005_create_lab_parameter_favorites.sql` after
+   `002_enable_row_level_security.sql` and `003_create_user_profiles.sql`.
+   It creates the per-user favorites table, grants only the required favorites
+   operations, and adds the tenant-owner predicate to the existing
+   `LabOwnerIsolation` policy. This migration is manual and does not modify
+   existing lab results.
+8. Run `006_add_encrypted_taj.sql` after
+   `003_create_user_profiles.sql`, if it has not already been applied. It adds
+   the encrypted TAJ columns to user profiles.
+9. Run `007_create_user_passkeys.sql` after
+   `002_enable_row_level_security.sql`. It creates the passkey credential
+   table and adds it to the existing `LabOwnerIsolation` policy. It does not
+   modify existing users, profiles, or laboratory records. This migration is
+   manual and must be reviewed before execution.
 
 ## Security notes
 
@@ -44,7 +60,6 @@ These scripts target the Azure SQL database `labor-naplo-db` on
 - The database migration scripts are not automatically executed by GitHub
   Actions. Run them manually as the database administrator in the documented
   order. Do not run the RLS migration before the initial schema exists.
-
 
 ## Laboratory parameter catalog
 
