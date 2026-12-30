@@ -8,8 +8,8 @@ window.LABORNAPLO_AUTH_CONFIG = {
   clientId: '1edcad85-b889-428d-93e7-1734fcc6040d',
   // External tenant subdomain (the part before .ciamlogin.com).
   tenantSubdomain: 'labornaplo',
-  // Standalone Azure Functions API base URL.
-  apiBaseUrl: 'https://labor-naplo-api-hcd4h0cvbsbyekg0.northeurope-01.azurewebsites.net',
+  // Custom domain for the standalone Azure Functions API.
+  apiBaseUrl: 'https://api.leletke.hu',
   // Delegated scope exposed by LaborNaplo-API.
   apiScope: 'api://6ec0ba97-551c-4efc-8e4f-88128c2048c0/access_as_user',
   protectedApiEndpoint: '/api/me'
