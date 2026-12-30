@@ -27,7 +27,7 @@ test('builds a host-only secure HttpOnly seven-day cookie', () => {
   assert.equal(SESSION_TTL_SECONDS, 604800);
   assert.match(cookie, new RegExp('^' + SESSION_COOKIE_NAME + '='));
   assert.match(cookie, /; Max-Age=604800;/);
-  assert.match(cookie, /; Path=\\//);
+  assert.match(cookie, /; Path=\//);
   assert.match(cookie, /; Secure/);
   assert.match(cookie, /; HttpOnly/);
   assert.match(cookie, /; SameSite=Lax/);
