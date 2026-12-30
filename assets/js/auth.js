@@ -912,6 +912,17 @@ console.log('Leletke token fejléc:', {
         throw new Error('Az API nem igazolta a bejelentkezést.');
       }
 
+      // An OTP sign-in may switch accounts. Revoke any previous passkey
+      // session so a stale cookie cannot restore a different account later.
+      const sessionLogoutResponse = await fetch(new URL('/api/auth/logout', AUTH_CONFIG.apiBaseUrl), {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'include'
+      });
+      if (!sessionLogoutResponse.ok) {
+        throw new Error('A korábbi biztonságos munkamenet lezárása nem sikerült. Próbáld újra a belépést.');
+      }
+
       // Shared authenticated client for the standalone Functions API.
       // The user identity is derived only from the access token validated by the API.
       window.laborNaploApiRequest = async (url, options = {}) => {
