@@ -1020,6 +1020,21 @@ console.log('Leletke token fejléc:', {
         }
       });
 
+      window.LABORNAPLO_AUTH.listPasskeys = async () => {
+        const response = await window.laborNaploApiRequest('/api/passkeys', { method: 'GET' });
+        const result = await readApiJson(response, 'A passkey-ek betöltése nem sikerült.');
+        return Array.isArray(result.passkeys) ? result.passkeys : [];
+      };
+      window.LABORNAPLO_AUTH.deletePasskey = async (id) => {
+        if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+          throw new Error('Érvénytelen passkey-azonosító.');
+        }
+        const response = await window.laborNaploApiRequest('/api/passkeys/' + encodeURIComponent(id), {
+          method: 'DELETE'
+        });
+        return readApiJson(response, 'A passkey törlése nem sikerült.');
+      };
+
       showSignedIn(currentAccount);
       setupPasskeyManagement();
       window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
@@ -1057,11 +1072,15 @@ console.log('Leletke token fejléc:', {
     logoutButton.addEventListener('click', async () => {
       logoutButton.disabled = true;
       try {
-        await fetch(new URL('/api/auth/logout', AUTH_CONFIG.apiBaseUrl), {
-          method: 'POST',
-          credentials: 'include',
-          cache: 'no-store'
-        });
+        try {
+          await fetch(new URL('/api/auth/logout', AUTH_CONFIG.apiBaseUrl), {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+        } catch (sessionLogoutError) {
+          logAuthDiagnostic('passkey-session-revocation-unavailable-during-entra-logout', sessionLogoutError);
+        }
         await msalInstance.logoutRedirect({
           account: msalInstance.getActiveAccount(),
           postLogoutRedirectUri
