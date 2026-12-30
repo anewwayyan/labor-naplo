@@ -43,7 +43,11 @@ These scripts target the Azure SQL database `labor-naplo-db` on
    modify existing users, profiles, or laboratory records. This migration is
    manual and must be reviewed before execution.
 
-10. Run `008_create_user_passkey_challenges.sql` only after `007_create_user_passkeys.sql`. This adds the short-lived, owner-isolated challenge table used during passkey registration. Review and run it manually; it does not change existing accounts or OTP sign-in.\n\nFor the Functions API, configure `WEBAUTHN_RP_ID=leletke.hu`, `WEBAUTHN_RP_NAME=Leletke`, and `WEBAUTHN_ORIGIN=https://leletke.hu` in the Function App settings before enabling the registration UI. The origin must exactly match the browser origin.\n\n## Security notes
+10. Run `008_create_user_passkey_challenges.sql` only after `007_create_user_passkeys.sql`. This adds the short-lived, owner-isolated challenge table used during passkey registration. Review and run it manually; it does not change existing accounts or OTP sign-in.
+
+For the Functions API, configure `WEBAUTHN_RP_ID=leletke.hu`, `WEBAUTHN_RP_NAME=Leletke`, and `WEBAUTHN_ORIGIN=https://leletke.hu` in the Function App settings before enabling the registration UI. The origin must exactly match the browser origin.
+
+## Security notes
 
 - The API derives `TenantId` and `OwnerUserId` from the verified token's
   `tid` and `oid` claims. It does not accept either value from request data.
