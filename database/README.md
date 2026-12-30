@@ -42,18 +42,33 @@ These scripts target the Azure SQL database `labor-naplo-db` on
    table and adds it to the existing `LabOwnerIsolation` policy. It does not
    modify existing users, profiles, or laboratory records. This migration is
    manual and must be reviewed before execution.
+10. Run `008_create_user_passkey_challenges.sql` only after
+    `007_create_user_passkeys.sql`. This adds the short-lived, owner-isolated
+    challenge table used during passkey registration. Review and run it
+    manually; it does not change existing accounts or OTP sign-in.
+11. Run `009_create_user_passkey_authentication_challenges.sql` after
+    `007_create_user_passkeys.sql` and `008_create_user_passkey_challenges.sql`.
+    It creates the short-lived challenge store used before a user is
+    authenticated and a narrowly scoped procedure to resolve a passkey
+    credential ID to its public credential data and owner. The authentication
+    challenge table intentionally has no owner RLS because the user identity
+    is not known at challenge creation time. The procedure runs as owner to
+    cross the passkey table's RLS boundary for this exact lookup only. Review
+    and run this migration manually; it does not create sessions or enable
+    passkey sign-in by itself.
 
-10. Run `008_create_user_passkey_challenges.sql` only after `007_create_user_passkeys.sql`. This adds the short-lived, owner-isolated challenge table used during passkey registration. Review and run it manually; it does not change existing accounts or OTP sign-in.
-
-For the Functions API, configure `WEBAUTHN_RP_ID=leletke.hu`, `WEBAUTHN_RP_NAME=Leletke`, and `WEBAUTHN_ORIGIN=https://leletke.hu` in the Function App settings before enabling the registration UI. The origin must exactly match the browser origin.
+For the Functions API, configure `WEBAUTHN_RP_ID=leletke.hu`,
+`WEBAUTHN_RP_NAME=Leletke`, and
+`WEBAUTHN_ORIGIN=https://leletke.hu` in the Function App settings before
+enabling the registration UI. The origin must exactly match the browser origin.
 
 ## Security notes
 
 - The API derives `TenantId` and `OwnerUserId` from the verified token's
   `tid` and `oid` claims. It does not accept either value from request data.
 - The API uses a one-connection pool per database operation and physically
-  closes it after the transaction. This is deliberately conservative for the
-  first version because the session-context keys are set read-only.
+  closes it after the transaction. This is deliberately conservative for
+  the first version because the session-context keys are set read-only.
 - The application role cannot hard-delete records. It cannot update ownership
   columns. `LabValueHistory` is append-only for the application role.
 - RLS is defense in depth, not a replacement for token validation,
