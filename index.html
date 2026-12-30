@@ -16,7 +16,7 @@
     <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
       <div class="auth-card">
         <div class="auth-brand"><img class="brand-mark" src="/assets/icons/icon-512.png" alt="" aria-hidden="true" /><span class="brand-name">Leletke<span class="brand-heart" aria-hidden="true">♥</span></span></div>
-        <h1 id="authTitle">Belépés e-maillel</h1>
+        <h1 id="authTitle">Üdvözlünk újra!</h1>
         <p class="auth-description">Add meg az e-mail-címedet a Microsoft biztonságos bejelentkezési oldalán. Egy egyszer használatos kódot küldünk a postaládádba.</p>
         <button type="button" class="primary-btn auth-login-btn" id="loginButton" hidden>Belépés e-maillel</button>
         <div class="auth-setup-note" id="authSetupNote">
@@ -25,7 +25,13 @@
         </div>
         <div class="auth-error" id="authError" role="alert" hidden></div>
         <p class="auth-footnote">Első belépéskor az e-mail-címed ellenőrzése után automatikusan létrejön a fiókod. Nem kell jelszót választanod vagy Microsoft-fiókot készítened.</p>
-        <div class="auth-security"><span aria-hidden="true">▣</span> A belépést a Microsoft Entra External ID kezeli.</div>
+        <div class="auth-security">
+          <svg class="auth-security-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span>A belépést a Microsoft Entra External ID kezeli.</span>
+        </div>
       </div>
     </section>
 
