@@ -15,31 +15,52 @@ IF OBJECT_ID(N'dbo.UserPasskeys', N'U') IS NULL
 
 IF NOT EXISTS
 (
-    SELECT 1 FROM sys.security_policies
-    WHERE name = N'LabOwnerIsolation'
-      AND schema_id = SCHEMA_ID(N'Security')
-      AND is_enabled = 1
+    SELECT 1
+    FROM sys.security_predicates sp
+    INNER JOIN sys.security_policies p ON p.object_id = sp.object_id
+    WHERE p.name = N'LabOwnerIsolation'
+      AND p.schema_id = SCHEMA_ID(N'Security')
+      AND sp.target_object_id = OBJECT_ID(N'dbo.UserPasskeyChallenges')
+      AND sp.predicate_type_desc = N'FILTER'
 )
-    THROW 51012, 'The enabled Security.LabOwnerIsolation policy is required.', 1;
-
-IF OBJECT_ID(N'dbo.UserPasskeyChallenges', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.UserPasskeyChallenges
-    (
-        ChallengeId uniqueidentifier NOT NULL
-            CONSTRAINT DF_UserPasskeyChallenges_Id DEFAULT (NEWSEQUENTIALID()),
-        TenantId uniqueidentifier NOT NULL,
-        OwnerUserId uniqueidentifier NOT NULL,
-        Purpose nvarchar(20) NOT NULL,
-        Challenge varchar(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
-        CreatedAt datetime2(3) NOT NULL
-            CONSTRAINT DF_UserPasskeyChallenges_CreatedAt DEFAULT (SYSUTCDATETIME()),
-        ExpiresAt datetime2(3) NOT NULL,
-        CONSTRAINT PK_UserPasskeyChallenges PRIMARY KEY (ChallengeId),
-        CONSTRAINT UQ_UserPasskeyChallenges_OwnerPurpose UNIQUE (TenantId, OwnerUserId, Purpose),
-        CONSTRAINT CK_UserPasskeyChallenges_Purpose CHECK (Purpose IN (N'registration')),
-        CONSTRAINT CK_UserPasskeyChallenges_Expiry CHECK (ExpiresAt > CreatedAt)
-    );
+    ALTER SECURITY POLICY [Security].[LabOwnerIsolation]
+        ADD FILTER PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+        ON [dbo].[UserPasskeyChallenges];
+END;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.security_predicates sp
+    INNER JOIN sys.security_policies p ON p.object_id = sp.object_id
+    WHERE p.name = N'LabOwnerIsolation'
+      AND p.schema_id = SCHEMA_ID(N'Security')
+      AND sp.target_object_id = OBJECT_ID(N'dbo.UserPasskeyChallenges')
+      AND sp.predicate_type_desc = N'BLOCK'
+      AND sp.operation_desc = N'AFTER INSERT'
+)
+BEGIN
+    ALTER SECURITY POLICY [Security].[LabOwnerIsolation]
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+        ON [dbo].[UserPasskeyChallenges] AFTER INSERT;
+END;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.security_predicates sp
+    INNER JOIN sys.security_policies p ON p.object_id = sp.object_id
+    WHERE p.name = N'LabOwnerIsolation'
+      AND p.schema_id = SCHEMA_ID(N'Security')
+      AND sp.target_object_id = OBJECT_ID(N'dbo.UserPasskeyChallenges')
+      AND sp.predicate_type_desc = N'BLOCK'
+      AND sp.operation_desc = N'BEFORE DELETE'
+)
+BEGIN
+    ALTER SECURITY POLICY [Security].[LabOwnerIsolation]
+        ADD BLOCK PREDICATE [Security].[fn_LabOwnerPredicate]([TenantId], [OwnerUserId])
+        ON [dbo].[UserPasskeyChallenges] BEFORE DELETE;
 END;
 
 GRANT SELECT, INSERT, DELETE
