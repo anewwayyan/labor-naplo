@@ -127,15 +127,15 @@ async function getValidationContext() {
 }
 
 function getBearerToken(request) {
-  // Accept the standard header for the standalone Functions API and retain
-  // the custom header temporarily for compatibility with the existing SPA.
+  // Accept the standard header and retain the existing custom header for SPA compatibility.
   const header =
     request.headers.get('authorization') ||
     request.headers.get('x-labornaplo-authorization') ||
     '';
+  if (!header) return null;
   const match = /^Bearer\s+([^\s]+)$/i.exec(header);
-
-  return match ? match[1] : null;
+  if (!match) throw new UnauthorizedError('MALFORMED_BEARER_TOKEN');
+  return match[1];
 }
 
 async function authenticateRequest(request) {
