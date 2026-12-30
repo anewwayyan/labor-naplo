@@ -65,7 +65,7 @@ the application role receives no direct cross-user SELECT permission.
 */
 EXEC sys.sp_executesql N'
 CREATE OR ALTER PROCEDURE [Security].[GetPasskeyForAuthentication]
-    @CredentialId varchar(1024) COLLATE Latin1_General_100_BIN2
+    @CredentialId varchar(1024)
 WITH EXECUTE AS OWNER
 AS
 BEGIN
