@@ -186,3 +186,38 @@
   .auth-brand { margin-bottom: 30px; }
   .auth-description { font-size: 14px; }
 }
+
+
+/* Stronger green backdrop: clearer separation between the page and the login card. */
+.auth-screen {
+  background:
+    radial-gradient(ellipse at 14% 16%, rgba(116, 190, 151, .48), transparent 25rem),
+    radial-gradient(ellipse at 88% 78%, rgba(176, 207, 135, .42), transparent 27rem),
+    linear-gradient(135deg, #d5eadb 0%, #e2f0df 46%, #d2e8df 100%);
+}
+.auth-screen::before,
+.auth-screen::after {
+  background: linear-gradient(145deg, rgba(91, 166, 127, .34), rgba(148, 204, 165, .16));
+  border: 1px solid rgba(255, 255, 255, .28);
+}
+.auth-screen::before {
+  width: 390px;
+  height: 280px;
+  top: 5%;
+  left: -190px;
+  transform: rotate(-24deg);
+}
+.auth-screen::after {
+  width: 440px;
+  height: 300px;
+  right: -230px;
+  bottom: 4%;
+  transform: rotate(28deg);
+}
+.auth-card {
+  background: rgba(255, 255, 252, .98);
+  border: 1px solid rgba(255, 255, 255, .98);
+  box-shadow:
+    0 30px 85px rgba(30, 75, 52, .19),
+    0 5px 18px rgba(30, 75, 52, .08);
+}
