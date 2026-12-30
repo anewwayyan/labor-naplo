@@ -430,27 +430,31 @@ async function startAuthentication() {
     passkeyLoginButton.hidden = !(window.PublicKeyCredential && navigator.credentials);
   }
 
-  // Restore a valid seven-day passkey session before initializing Entra.
-  // This keeps passkey sign-in independent from the Microsoft OTP session.
-  try {
-    const sessionResponse = await fetch(new URL('/api/me', AUTH_CONFIG.apiBaseUrl), {
-      method: 'GET',
-      cache: 'no-store',
-      credentials: 'include',
-      headers: { Accept: 'application/json' }
-    });
-    if (sessionResponse.ok) {
-      const session = await sessionResponse.json();
-      if (session.authenticated === true) {
-        installPasskeyApiClient();
-        showSignedIn({ username: 'Passkeykel bejelentkezve' });
-        if (loginButton) loginButton.hidden = false;
-        window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
-        return;
+  // Restore a valid seven-day passkey session before initializing Entra,
+  // except while Entra is returning from an interactive redirect.
+  const redirectParameters = new URLSearchParams(window.location.search);
+  const hasPendingEntraRedirect = ['code', 'state', 'error'].some(key => redirectParameters.has(key));
+  if (!hasPendingEntraRedirect) {
+    try {
+      const sessionResponse = await fetch(new URL('/api/me', AUTH_CONFIG.apiBaseUrl), {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+        headers: { Accept: 'application/json' }
+      });
+      if (sessionResponse.ok) {
+        const session = await sessionResponse.json();
+        if (session.authenticated === true) {
+          installPasskeyApiClient();
+          showSignedIn({ username: 'Passkeykel bejelentkezve' });
+          if (loginButton) loginButton.hidden = false;
+          window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
+          return;
+        }
       }
+    } catch (error) {
+      logAuthDiagnostic('passkey-session-restore-unavailable', error);
     }
-  } catch (error) {
-    logAuthDiagnostic('passkey-session-restore-unavailable', error);
   }
 
   if (passkeyLoginButton && !passkeyLoginButton.dataset.bound) {
