@@ -82,8 +82,8 @@ async function run(request, context, handler) {
 
 app.http('listPasskeys', {
   methods: ['GET'], authLevel: 'anonymous', route: 'passkeys',
-  handler: async (request, context) => run(request, context, async () => {
-    const result = await withUserDatabaseContext(await authenticateRequest(request), ({ sql, transaction }) =>
+  handler: async (request, context) => run(request, context, async (user) => {
+    const result = await withUserDatabaseContext(user, ({ sql, transaction }) =>
       new sql.Request(transaction).query(`
         SELECT PasskeyId AS id, DisplayName AS displayName,
           DeviceType AS deviceType, BackedUp AS backedUp,
