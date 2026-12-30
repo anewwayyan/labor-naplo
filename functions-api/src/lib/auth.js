@@ -161,7 +161,7 @@ async function authenticateRequest(request) {
 
     const tenantId = String(payload.tid || '').toLowerCase();
     const callingClientId = String(payload.azp || payload.appid || '').toLowerCase();
-    const scopes = typeof payload.scp === 'string' ? payload.scp.split(/\\s+/) : [];
+    const scopes = typeof payload.scp === 'string' ? payload.scp.split(/\s+/) : [];
     const userId = typeof payload.oid === 'string' ? payload.oid.toLowerCase() : '';
 
     if (tenantId !== context.tenantId) throw new UnauthorizedError('TENANT_ID_MISMATCH');
