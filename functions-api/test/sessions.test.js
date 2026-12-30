@@ -41,8 +41,10 @@ test('reads only a well-formed session cookie', () => {
   assert.equal(getCookie(request({ cookie: SESSION_COOKIE_NAME + '=invalid' })), null);
 });
 
-test('requires the exact first-party origin for cookie-authenticated writes', () => {
+test('accepts both first-party Leletke origins and rejects other origins', () => {
   assert.equal(hasTrustedOrigin(request({ origin: 'https://leletke.hu' }, 'POST')), true);
+  assert.equal(hasTrustedOrigin(request({ origin: 'https://www.leletke.hu' }, 'POST')), true);
+  assert.equal(hasTrustedOrigin(request({ origin: 'http://www.leletke.hu' }, 'POST')), false);
   assert.equal(hasTrustedOrigin(request({ origin: 'https://evil.example' }, 'POST')), false);
   assert.equal(requiresOriginCheck(request({}, 'POST')), true);
   assert.equal(requiresOriginCheck(request({}, 'GET')), false);
