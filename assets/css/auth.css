@@ -226,7 +226,7 @@
 /* Extend the login backdrop into the iPhone safe areas and browser chrome. */
 html {
   min-height: 100%;
-  background: #dcecdf;
+  background: #d2e8df;
 }
 body:has(#authScreen:not([hidden])) {
   min-height: 100%;
