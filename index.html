@@ -19,8 +19,9 @@
       <div class="auth-card">
         <div class="auth-brand"><img class="brand-mark" src="/assets/icons/icon-512.png" alt="" aria-hidden="true" /><span class="brand-name">Leletke<span class="brand-heart" aria-hidden="true">♥</span></span></div>
         <h1 id="authTitle">Üdvözlünk újra!</h1>
-        <p class="auth-description">Add meg az e-mail-címedet a Microsoft biztonságos bejelentkezési oldalán. Egy egyszer használatos kódot küldünk a postaládádba.</p>
-        <button type="button" class="primary-btn auth-login-btn" id="loginButton" hidden>Belépés e-maillel</button>
+        <p class="auth-description">Lépj be biztonságosan az eszközödön tárolt passkeyjel, vagy használd az e-mailes belépést.</p>
+        <button type="button" class="primary-btn auth-login-btn" id="passkeyLoginButton" hidden>Belépés passkeyjel</button>
+        <button type="button" class="secondary-btn auth-login-fallback" id="loginButton" hidden>Belépés e-maillel</button>
         <div class="auth-setup-note" id="authSetupNote">
           <strong>A bejelentkezés beállítása még nincs kész.</strong>
           <span>Az Entra External ID bérlő és az alkalmazásazonosító beállítása után itt jelenik meg a belépés gomb.</span>
@@ -32,7 +33,7 @@
             <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/>
             <path d="m9 12 2 2 4-4"/>
           </svg>
-          <span>A belépést a Microsoft Entra External ID kezeli.</span>
+          <span>A passkeyt a Face ID, Touch ID vagy Windows Hello védi. Az e-mailes belépés tartalékként megmarad.</span>
         </div>
       </div>
     </section>
@@ -170,6 +171,15 @@
                 <button class="primary-btn" id="saveTajButton" type="submit" disabled>TAJ-szám mentése</button>
               </div>
             </form>
+          </section>
+
+          <section class="card content-card profile-form passkey-management" id="passkeyManagement" hidden>
+            <div class="profile-section-head">
+              <div><h2>Passkeyek</h2><p class="small-muted">A passkeyjel jelszó és e-mailes kód nélkül léphetsz be ezen vagy egy szinkronizált eszközön.</p></div>
+            </div>
+            <label class="profile-input" for="passkeyNameInput"><span>Eszköz neve (nem kötelező)</span><input id="passkeyNameInput" type="text" maxlength="100" autocomplete="off" placeholder="Pl. iPhone vagy Windows Hello"></label>
+            <div class="passkey-actions"><button type="button" class="primary-btn" id="registerPasskeyButton">Passkey hozzáadása</button><p class="passkey-status" id="passkeyStatus" role="status" aria-live="polite"></p></div>
+            <ul class="passkey-list" id="passkeyList" aria-live="polite"></ul>
           </section>
           <div class="card content-card profile-coming">
             <h2>További egészségügyi adatok</h2>
