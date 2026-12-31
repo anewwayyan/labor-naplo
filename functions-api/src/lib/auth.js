@@ -86,7 +86,6 @@ async function getValidationContext() {
         throw new AuthConfigurationError('The External ID metadata is missing issuer or jwks_uri.');
       }
 
-      // Use the exact issuer from the tenant-specific discovery document.
       let issuerUrl;
       let jwksUrl;
       try {
@@ -127,7 +126,6 @@ async function getValidationContext() {
 }
 
 function getBearerToken(request) {
-  // Accept the standard header and retain the existing custom header for SPA compatibility.
   const header =
     request.headers.get('authorization') ||
     request.headers.get('x-labornaplo-authorization') ||
@@ -138,11 +136,23 @@ function getBearerToken(request) {
   return match[1];
 }
 
+function getEmailClaim(payload) {
+  const candidates = [
+    payload.email,
+    payload.preferred_username,
+    payload.upn,
+    Array.isArray(payload.emails) ? payload.emails[0] : null
+  ];
+  return candidates.find((value) =>
+    typeof value === 'string' &&
+    value.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+  )?.trim() || null;
+}
+
 async function authenticateRequest(request) {
   const token = getBearerToken(request);
 
-  // Keep the existing Entra External ID bearer flow unchanged. A supplied but
-  // invalid bearer token must never silently fall back to a browser session.
   if (token) {
     const context = await getValidationContext();
 
@@ -172,13 +182,12 @@ async function authenticateRequest(request) {
     return {
       userId,
       tenantId: context.tenantId,
+      email: getEmailClaim(payload),
       scopes,
       authMethod: 'entra'
     };
   }
 
-  // Passkey sessions use an opaque, random token stored only in a Secure,
-  // HttpOnly, host-only cookie. Only its SHA-256 hash is stored in SQL.
   const sessionToken = getCookie(request);
   if (!sessionToken) throw new UnauthorizedError('MISSING_BEARER_TOKEN');
 
@@ -194,6 +203,7 @@ async function authenticateRequest(request) {
   return {
     userId: user.userId,
     tenantId: user.tenantId,
+    email: null,
     scopes: [],
     authMethod: 'passkey'
   };
