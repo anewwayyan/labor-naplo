@@ -409,14 +409,21 @@ body:has(#authScreen:not([hidden])) {
 
 
 /* Compact split biometric mark beneath the passkey sign-in label. */
+.auth-login-btn#passkeyLoginButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 104px;
+}
 .passkey-biometric-mark {
   display: flex;
   justify-content: center;
-  margin: 11px auto 0;
   pointer-events: none;
 }
 .passkey-biometric-mark svg {
   display: block;
-  width: 58px;
-  height: 58px;
+  width: 48px;
+  height: 48px;
 }
