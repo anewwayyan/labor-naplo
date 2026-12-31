@@ -114,8 +114,8 @@ app.http('passkeyRegistrationOptions', {
       const generated = await generateRegistrationOptions({
         rpName: config.rpName,
         rpID: config.rpID,
-        userName: user.userId,
-        userDisplayName: 'Leletke felhasználó',
+        userName: user.email || 'Leletke felhasználó',
+        userDisplayName: user.email || 'Leletke felhasználó',
         userID: Buffer.from(user.userId.replace(/-/g, ''), 'hex'),
         attestationType: 'none',
         timeout: 60000,
