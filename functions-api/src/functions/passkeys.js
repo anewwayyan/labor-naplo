@@ -45,6 +45,14 @@ function normalizeDisplayName(value) {
   return normalized;
 }
 
+function normalizeDisplayEmail(value) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim();
+  return normalized.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
+    ? normalized
+    : null;
+}
+
 function commonError(error, context, operation) {
   if (error instanceof PasskeyRequestError) {
     return response(error.status || 400, { error: error.code, message: error.message });
@@ -101,6 +109,10 @@ app.http('passkeyRegistrationOptions', {
   handler: async (request, context) => run(request, context, async (user) => {
     const config = getWebAuthnConfig();
     const { generateRegistrationOptions } = await getWebAuthn();
+    const body = await parseJson(request);
+    // The client-supplied email is display metadata only. Account ownership
+    // remains bound to the independently authenticated userId and tenantId.
+    const displayEmail = user.email || normalizeDisplayEmail(body.email);
 
     const options = await withUserDatabaseContext(user, async ({ sql, transaction }) => {
       const existing = await new sql.Request(transaction).query(`
@@ -114,8 +126,8 @@ app.http('passkeyRegistrationOptions', {
       const generated = await generateRegistrationOptions({
         rpName: config.rpName,
         rpID: config.rpID,
-        userName: user.email || 'Leletke felhasználó',
-        userDisplayName: user.email || 'Leletke felhasználó',
+        userName: displayEmail || 'Leletke felhasználó',
+        userDisplayName: displayEmail || 'Leletke felhasználó',
         userID: Buffer.from(user.userId.replace(/-/g, ''), 'hex'),
         attestationType: 'none',
         timeout: 60000,

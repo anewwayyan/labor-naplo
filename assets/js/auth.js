@@ -340,7 +340,9 @@ function setupPasskeyManagement() {
         const optionsResponse = await window.laborNaploApiRequest('/api/passkeys/register/options', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: '{}'
+          // This email is used only as the passkey's display label. The API
+          // always derives the account identity from the authenticated session.
+          body: JSON.stringify({ email: getRememberedDisplayEmail() || normalizeDisplayEmail(authUserEmail?.textContent) })
         });
         const options = await readApiJson(optionsResponse, 'A passkey-regisztráció indítása nem sikerült.');
         const credential = await navigator.credentials.create({
@@ -399,12 +401,37 @@ function isConfigured() {
   );
 }
 
-function showSignedIn(account) {
-  const email = account.username ||
-    account.idTokenClaims?.email ||
-    account.idTokenClaims?.preferred_username ||
-    'Bejelentkezett felhasználó';
+const PASSKEY_DISPLAY_EMAIL_KEY = 'leletke.passkeyDisplayEmail';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function normalizeDisplayEmail(value) {
+  if (typeof value !== 'string') return null;
+  const email = value.trim();
+  return email.length <= 254 && EMAIL_RE.test(email) ? email : null;
+}
+
+function getRememberedDisplayEmail() {
+  try {
+    return normalizeDisplayEmail(window.localStorage.getItem(PASSKEY_DISPLAY_EMAIL_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function showSignedIn(account) {
+  const accountEmail = normalizeDisplayEmail(account.username) ||
+    normalizeDisplayEmail(account.idTokenClaims?.email) ||
+    normalizeDisplayEmail(account.idTokenClaims?.preferred_username);
+
+  if (accountEmail) {
+    try {
+      window.localStorage.setItem(PASSKEY_DISPLAY_EMAIL_KEY, accountEmail);
+    } catch {
+      // The email is display metadata only; registration still works without local storage.
+    }
+  }
+
+  const email = accountEmail || getRememberedDisplayEmail() || 'Bejelentkezett felhasználó';
   authUserEmail.textContent = email;
   authAvatar.textContent = email.charAt(0).toLocaleUpperCase('hu-HU');
   authScreen.hidden = true;
