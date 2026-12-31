@@ -370,6 +370,7 @@ function setupPasskeyManagement() {
         if (result.registered !== true) throw new Error('A szerver nem igazolta a passkey mentését.');
         if (nameInput) nameInput.value = '';
         setStatus('A passkey sikeresen hozzáadva ehhez a fiókhoz.');
+        markPasskeyOfferHandled(knownEmail(), 'created');
         await refreshList();
       } catch (error) {
         const message = error?.name === 'NotAllowedError'
@@ -425,6 +426,81 @@ function getRememberedDisplayEmail() {
   } catch {
     return null;
   }
+}
+
+function getPasskeyOfferKey(email) {
+  const normalized = normalizeDisplayEmail(email);
+  return normalized ? `leletke.passkeyOffer.v1:${normalized.toLocaleLowerCase('en-US')}` : null;
+}
+
+function markPasskeyOfferHandled(email, state = 'dismissed') {
+  const key = getPasskeyOfferKey(email);
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, state);
+  } catch {
+    // The offer can be shown again if browser storage is unavailable.
+  }
+}
+
+async function setupFirstLoginPasskeyOffer(account) {
+  if (!window.PublicKeyCredential || !navigator.credentials) return;
+  const email = normalizeDisplayEmail(account?.username) ||
+    normalizeDisplayEmail(account?.idTokenClaims?.email) ||
+    normalizeDisplayEmail(account?.idTokenClaims?.preferred_username);
+  const key = getPasskeyOfferKey(email);
+  if (!key) return;
+
+  try {
+    if (window.localStorage.getItem(key)) return;
+  } catch {
+    // Continue without persistence; the prompt remains optional.
+  }
+
+  try {
+    const existingPasskeys = await window.LABORNAPLO_AUTH.listPasskeys();
+    if (existingPasskeys.length > 0) {
+      markPasskeyOfferHandled(email, 'created');
+      return;
+    }
+  } catch (error) {
+    logAuthDiagnostic('first-login-passkey-check-failed', error);
+    return;
+  }
+
+  const dialog = document.getElementById('passkeyOffer');
+  const nameInput = document.getElementById('passkeyOfferNameInput');
+  const status = document.getElementById('passkeyOfferStatus');
+  const setupButton = document.getElementById('passkeyOfferSetupButton');
+  const laterButton = document.getElementById('passkeyOfferLaterButton');
+  const profileNameInput = document.getElementById('passkeyNameInput');
+  const registerButton = document.getElementById('registerPasskeyButton');
+  if (!dialog || !nameInput || !status || !setupButton || !laterButton || !profileNameInput || !registerButton) return;
+
+  if (!dialog.dataset.bound) {
+    dialog.dataset.bound = 'true';
+    laterButton.addEventListener('click', () => {
+      markPasskeyOfferHandled(email, 'dismissed');
+      dialog.hidden = true;
+    });
+    setupButton.addEventListener('click', () => {
+      const deviceName = nameInput.value.trim();
+      if (!deviceName) {
+        status.textContent = 'Add meg az eszköz nevét a folytatáshoz.';
+        nameInput.focus();
+        return;
+      }
+      profileNameInput.value = deviceName;
+      dialog.hidden = true;
+      document.querySelector('[data-page="profile"]')?.click();
+      registerButton.click();
+    });
+  }
+
+  nameInput.value = '';
+  status.textContent = '';
+  dialog.hidden = false;
+  window.setTimeout(() => nameInput.focus(), 0);
 }
 
 function showSignedIn(account) {
@@ -1088,6 +1164,7 @@ console.log('Leletke token fejléc:', {
 
       showSignedIn(currentAccount);
       setupPasskeyManagement();
+      void setupFirstLoginPasskeyOffer(currentAccount);
       window.dispatchEvent(new CustomEvent('labor-naplo-authenticated'));
       logAuthDiagnostic('authentication-complete');
     }
