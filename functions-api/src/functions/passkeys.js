@@ -110,16 +110,9 @@ app.http('passkeyRegistrationOptions', {
     const config = getWebAuthnConfig();
     const { generateRegistrationOptions } = await getWebAuthn();
     const body = await parseJson(request);
-    // The email is display metadata only. Account ownership remains bound
-    // to the independently authenticated userId and tenantId.
+    // Email is optional display metadata only. Account ownership remains
+    // bound to the independently authenticated userId and tenantId.
     const displayEmail = normalizeDisplayEmail(user.email) || normalizeDisplayEmail(body.email);
-    if (!displayEmail) {
-      throw new PasskeyRequestError(
-        'A passkey létrehozásához add meg a fiók e-mail-címét.',
-        400,
-        'PASSKEY_EMAIL_REQUIRED'
-      );
-    }
 
     const options = await withUserDatabaseContext(user, async ({ sql, transaction }) => {
       const existing = await new sql.Request(transaction).query(`
@@ -133,8 +126,8 @@ app.http('passkeyRegistrationOptions', {
       const generated = await generateRegistrationOptions({
         rpName: config.rpName,
         rpID: config.rpID,
-        userName: displayEmail,
-        userDisplayName: displayEmail,
+        userName: displayEmail || 'Leletke',
+        userDisplayName: displayEmail || 'Leletke',
         userID: Buffer.from(user.userId.replace(/-/g, ''), 'hex'),
         attestationType: 'none',
         timeout: 60000,
@@ -174,6 +167,9 @@ app.http('verifyPasskeyRegistration', {
     const body = await parseJson(request);
     const credentialResponse = body.response;
     const displayName = normalizeDisplayName(body.displayName);
+    if (!displayName) {
+      throw new PasskeyRequestError('Adj nevet az eszköznek, hogy később egyértelműen felismerd és törölhesd.');
+    }
     if (!credentialResponse || typeof credentialResponse !== 'object' || Array.isArray(credentialResponse)) {
       throw new PasskeyRequestError('Hiányzik a hitelesítő eszköz válasza.');
     }
