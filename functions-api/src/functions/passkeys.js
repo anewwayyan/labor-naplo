@@ -110,9 +110,16 @@ app.http('passkeyRegistrationOptions', {
     const config = getWebAuthnConfig();
     const { generateRegistrationOptions } = await getWebAuthn();
     const body = await parseJson(request);
-    // Email is optional display metadata only. Account ownership remains
-    // bound to the independently authenticated userId and tenantId.
-    const displayEmail = normalizeDisplayEmail(user.email) || normalizeDisplayEmail(body.email);
+    // The client-supplied email is display metadata only. Account ownership
+    // remains bound to the independently authenticated userId and tenantId.
+    const displayEmail = user.email || normalizeDisplayEmail(body.email);
+    if (!displayEmail) {
+      throw new PasskeyRequestError(
+        'A passkey létrehozásához add meg a fiók e-mail-címét.',
+        400,
+        'PASSKEY_EMAIL_REQUIRED'
+      );
+    }
 
     const options = await withUserDatabaseContext(user, async ({ sql, transaction }) => {
       const existing = await new sql.Request(transaction).query(`
@@ -126,8 +133,8 @@ app.http('passkeyRegistrationOptions', {
       const generated = await generateRegistrationOptions({
         rpName: config.rpName,
         rpID: config.rpID,
-        userName: displayEmail || 'Leletke',
-        userDisplayName: displayEmail || 'Leletke',
+        userName: displayEmail,
+        userDisplayName: displayEmail,
         userID: Buffer.from(user.userId.replace(/-/g, ''), 'hex'),
         attestationType: 'none',
         timeout: 60000,
