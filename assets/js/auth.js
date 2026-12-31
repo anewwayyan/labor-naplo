@@ -272,7 +272,15 @@ function setupPasskeyManagement() {
   const status = document.getElementById('passkeyStatus');
   const list = document.getElementById('passkeyList');
   const nameInput = document.getElementById('passkeyNameInput');
+  const emailInput = document.getElementById('passkeyEmailInput');
+  const emailLabel = document.getElementById('passkeyEmailLabel');
   if (!section || !registerButton || !status || !list) return;
+
+  const knownEmail = () =>
+    getRememberedDisplayEmail() || normalizeDisplayEmail(authUserEmail?.textContent);
+  const initialEmail = knownEmail();
+  if (emailInput && initialEmail) emailInput.value = initialEmail;
+  if (emailLabel) emailLabel.hidden = Boolean(initialEmail);
 
   section.hidden = false;
   const supported = Boolean(window.PublicKeyCredential && navigator.credentials);
@@ -337,12 +345,26 @@ function setupPasskeyManagement() {
       registerButton.disabled = true;
       setStatus('Passkey létrehozása…');
       try {
+        const email = knownEmail() || normalizeDisplayEmail(emailInput?.value);
+        if (!email) {
+          if (emailLabel) emailLabel.hidden = false;
+          emailInput?.focus();
+          throw new Error('A passkey létrehozásához add meg a fiók e-mail-címét.');
+        }
+        try {
+          window.localStorage.setItem(PASSKEY_DISPLAY_EMAIL_KEY, email);
+        } catch {
+          // The API request still carries the email if local storage is unavailable.
+        }
+        if (emailInput) emailInput.value = email;
+        if (emailLabel) emailLabel.hidden = true;
+
         const optionsResponse = await window.laborNaploApiRequest('/api/passkeys/register/options', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          // This email is used only as the passkey's display label. The API
-          // always derives the account identity from the authenticated session.
-          body: JSON.stringify({ email: getRememberedDisplayEmail() || normalizeDisplayEmail(authUserEmail?.textContent) })
+          // This email is display metadata only. Account ownership is still
+          // derived exclusively from the independently authenticated API session.
+          body: JSON.stringify({ email })
         });
         const options = await readApiJson(optionsResponse, 'A passkey-regisztráció indítása nem sikerült.');
         const credential = await navigator.credentials.create({
