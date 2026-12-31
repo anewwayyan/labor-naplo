@@ -198,6 +198,22 @@
     </nav>
     </div>
   </div>
+  <div class="passkey-offer-overlay" id="passkeyOffer" hidden role="dialog" aria-modal="true" aria-labelledby="passkeyOfferTitle" aria-describedby="passkeyOfferDescription">
+    <section class="passkey-offer-card">
+      <div class="passkey-offer-icon" aria-hidden="true">⌑</div>
+      <h2 id="passkeyOfferTitle">Gyorsabb és biztonságosabb belépés</h2>
+      <p id="passkeyOfferDescription">A passkey segítségével legközelebb e-mailes kód nélkül, Face ID-val, Touch ID-val vagy Windows Hellóval léphetsz be.</p>
+      <label class="profile-input passkey-offer-name" for="passkeyOfferNameInput">
+        <span>Eszköz neve</span>
+        <input id="passkeyOfferNameInput" type="text" maxlength="100" autocomplete="off" required placeholder="Pl. iPhone vagy Windows Hello">
+      </label>
+      <p class="passkey-offer-status" id="passkeyOfferStatus" role="status" aria-live="polite"></p>
+      <div class="passkey-offer-actions">
+        <button type="button" class="primary-btn" id="passkeyOfferSetupButton">Passkey beállítása</button>
+        <button type="button" class="secondary-btn" id="passkeyOfferLaterButton">Most nem szeretném</button>
+      </div>
+    </section>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="pdf-preview" id="pdfPreview" hidden role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
     <div class="pdf-preview-backdrop" id="pdfPreviewBackdrop"></div>
