@@ -48,7 +48,7 @@ function normalizeDisplayName(value) {
 function normalizeDisplayEmail(value) {
   if (typeof value !== 'string') return null;
   const normalized = value.trim();
-  return normalized.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)
+  return normalized.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
     ? normalized
     : null;
 }
