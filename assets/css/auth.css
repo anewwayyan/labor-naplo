@@ -406,3 +406,24 @@ body:has(#authScreen:not([hidden])) {
   .passkey-offer-card { padding: 26px 22px; border-radius: 21px; }
   .passkey-offer-card h2 { font-size: 21px; }
 }
+
+
+/* Compact split biometric mark beneath the passkey sign-in label. */
+.auth-login-btn#passkeyLoginButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 104px;
+}
+.passkey-biometric-mark {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.passkey-biometric-mark svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+}

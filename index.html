@@ -20,8 +20,23 @@
         <div class="auth-brand"><img class="brand-mark" src="/assets/icons/icon-512.png" alt="" aria-hidden="true" /><span class="brand-name">Leletke<span class="brand-heart" aria-hidden="true">♥</span></span></div>
         <h1 id="authTitle">Üdvözlünk újra!</h1>
         <p class="auth-description">Lépj be biztonságosan az eszközödön tárolt passkeyjel, vagy használd az e-mailes belépést.</p>
-        <button type="button" class="primary-btn auth-login-btn" id="passkeyLoginButton" hidden>Belépés passkeyjel</button>
-        <button type="button" class="secondary-btn auth-login-fallback" id="loginButton" hidden>Belépés e-maillel</button>
+        <button type="button" class="primary-btn auth-login-btn" id="passkeyLoginButton" hidden><span>Belépés passkeyjel</span><span class="passkey-biometric-mark" aria-hidden="true">
+          <svg viewBox="0 0 88 88" role="presentation" focusable="false">
+            <defs>
+              <clipPath id="biometric-left"><polygon points="0,0 88,0 0,88"/></clipPath>
+              <clipPath id="biometric-right"><polygon points="88,0 88,88 0,88"/></clipPath>
+            </defs>
+            <rect x="1.5" y="1.5" width="85" height="85" rx="17" fill="#f3faf5" stroke="#b8d7c5" stroke-width="1.5"/>
+            <g clip-path="url(#biometric-left)" fill="none" stroke="#247b5d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 39v-5a11 11 0 0 1 22 0v5M22 39v-5a6 6 0 0 1 12 0v5M17 45c0 11 4 18 10 23M23 47c0 7 2 12 6 16M39 44c0 10-2 17-6 22"/>
+            </g>
+            <g clip-path="url(#biometric-right)" fill="none" stroke="#247b5d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M54 31c3-4 8-6 13-6 9 0 15 7 15 16v8M52 39c0-7 6-12 14-12M52 45c0-5 4-9 10-9s10 4 10 10v5M56 52c0 7 3 12 8 16M64 44c3 0 5 2 5 5v4"/>
+              <path d="M57 35h.1M71 35h.1"/>
+            </g>
+            <path d="M70 18 18 70" stroke="#8ab99f" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span></button><button type="button" class="secondary-btn auth-login-fallback" id="loginButton" hidden>Belépés e-maillel</button>
         <div class="auth-setup-note" id="authSetupNote">
           <strong>A bejelentkezés beállítása még nincs kész.</strong>
           <span>Az Entra External ID bérlő és az alkalmazásazonosító beállítása után itt jelenik meg a belépés gomb.</span>
